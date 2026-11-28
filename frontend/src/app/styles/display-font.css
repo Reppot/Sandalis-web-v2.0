@@ -1,0 +1,7 @@
+@font-face {
+  font-family: "Chronum Display";
+  src: url("../../../public/fonts/chronum-display.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}

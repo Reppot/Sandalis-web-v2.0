@@ -2,6 +2,7 @@
 /* Desktop renderer builds from desktop/, so declare both source trees explicitly. */
 @source "../";
 @source "../../../desktop";
+@import "./styles/display-font.css";
 @import "./styles/tokens.css";
 @import "./styles/base.css";
 @import "./styles/shell.css";
@@ -10,9 +11,9 @@
 /* Цвета и шрифты дизайн-системы как утилиты Tailwind: text-fg, bg-surface, text-accent… */
 @theme inline {
   --font-sans: var(--font-inter), "Segoe UI", system-ui, sans-serif;
-  --font-display: var(--font-grotesk), var(--font-inter), "Segoe UI", system-ui, sans-serif;
+  --font-display: var(--font-display-stack);
   --font-heading: var(--font-grotesk), var(--font-inter), "Segoe UI", system-ui, sans-serif;
-  --font-brand: var(--font-russo), "Arial Black", Impact, sans-serif;
+  --font-brand: var(--font-display-stack);
   --font-mono: var(--font-jetbrains), ui-monospace, Consolas, monospace;
 
   --color-fg: var(--fg);

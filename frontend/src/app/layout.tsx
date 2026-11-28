@@ -5,12 +5,10 @@ import { THEME_INIT_SCRIPT } from "@/shared";
 import { AsciiBackdrop } from "@/shared/ui/AsciiBackdrop";
 
 // Шрифты лежат в npm-пакетах и попадают в сборку: без запросов к Google Fonts при сборке на Render.
-// Inter — текст интерфейса, Inter Tight — заголовки, JetBrains Mono — коды и числа, Russo One — логотип.
+// Chronum Display — бренд и крупные заголовки; Inter — интерфейс, JetBrains Mono — коды и значения.
 import "@fontsource-variable/inter";
 import "@fontsource-variable/inter-tight";
 import "@fontsource-variable/jetbrains-mono";
-import "@fontsource/russo-one/cyrillic-400.css";
-import "@fontsource/russo-one/latin-400.css";
 
 // адрес сайта для canonical / sitemap / Open Graph (переопределяется SITE_URL при сборке)
 const SITE_URL = (process.env.SITE_URL || "https://sandalis-web-v2-0.onrender.com").replace(/\/$/, "");
