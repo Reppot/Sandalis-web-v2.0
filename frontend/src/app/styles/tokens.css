@@ -13,6 +13,8 @@
   /* для китайского — системные CJK-шрифты: Inter не содержит иероглифов */
   --font-cjk: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Source Han Sans SC";
   --font-sans: var(--font-inter), "Segoe UI", system-ui, -apple-system, Roboto, Arial, var(--font-cjk), sans-serif;
+  --font-display-stack: "Chronum Display", var(--font-cjk), var(--font-inter), "Segoe UI", system-ui, sans-serif;
+  --font-display: var(--font-display-stack);
   --font-heading: var(--font-grotesk), var(--font-inter), "Segoe UI", system-ui, var(--font-cjk), sans-serif;
   --font-brand: var(--font-russo), "Arial Black", Impact, sans-serif;
   --font-mono: var(--font-jetbrains), ui-monospace, "SFMono-Regular", Consolas, monospace;
@@ -49,10 +51,20 @@
   --content-max: 1480px;
 }
 
+:root,
+.desktop-shell {
+  --ascii-rgb: var(--accent-rgb);
+  --ascii-alpha: 0.12;
+  --ascii-alpha-companion: 0.24;
+  --ascii-alpha-links: 0.22;
+  --ascii-alpha-quiet: 0.07;
+}
+
 /* ─────────────────────────── ТЁМНАЯ (по умолчанию) ─────────────────────────── */
 :root,
 [data-theme="dark"] {
   color-scheme: dark;
+  --ascii-intensity: 1;
   --bg: #0b090a;
   --bg-elev: #110d0e;
   --surface: #171213;
@@ -114,7 +126,7 @@
 }
 
 /* Фирменная красная тема; отдельный skin сохраняет совместимость старых сохранений. */
-html[data-skin="red"] {
+:is(html, .desktop-shell)[data-skin="red"] {
   --accent: #f43f52;
   --accent-rgb: 244 63 82;
   --accent-hover: #ff596a;
@@ -126,7 +138,7 @@ html[data-skin="red"] {
 }
 
 /* ASCII переносит бордовые поверхности и сигнальный красный desktop Chronomancer. */
-html[data-skin="ascii"] {
+:is(html, .desktop-shell)[data-skin="ascii"] {
   --bg: #0b090a;
   --bg-elev: #171213;
   --surface: #211a1b;
@@ -163,7 +175,7 @@ html[data-skin="ascii"] {
 }
 
 /* Лаймовая тема переключает только фирменный акцент, оставляя графитовую основу. */
-html[data-skin="lime"] {
+:is(html, .desktop-shell)[data-skin="lime"] {
   --accent: #a3e635;
   --accent-rgb: 163 230 53;
   --accent-hover: #b4ef55;
@@ -177,8 +189,10 @@ html[data-skin="lime"] {
 }
 
 /* ─────────────────────────────────── СВЕТЛАЯ ─────────────────────────────────── */
-[data-theme="light"] {
+[data-theme="light"],
+.desktop-shell:where([data-skin="light"], [data-skin="noir"], [data-skin="soft"]) {
   color-scheme: light;
+  --ascii-intensity: 0.78;
   --item-bg: #3a403b;
   --item-ring: rgba(16, 24, 16, 0.2);
   --bg: #f5f0f1;
@@ -237,8 +251,10 @@ html[data-skin="lime"] {
 }
 
 /* ───────────────────── КОНТРАСТНАЯ: для чтения при плохом зрении ───────────────────── */
-html[data-skin="contrast"] {
-  font-size: 112.5%;
+html[data-skin="contrast"] { font-size: 112.5%; }
+
+:is(html, .desktop-shell)[data-skin="contrast"] {
+  --ascii-intensity: 0.52;
   --bg: #000000;
   --bg-elev: #000000;
   --surface: #0b0b0b;
@@ -259,9 +275,13 @@ html[data-skin="contrast"] {
   --accent-soft: rgb(255 212 0 / 0.16);
   --accent-line: #ffd400;
   --success: #4dff9f;
+  --success-rgb: 77 255 159;
   --warning: #ffd400;
+  --warning-rgb: 255 212 0;
   --danger: #ff6b6b;
+  --danger-rgb: 255 107 107;
   --info: #7cc0ff;
+  --info-rgb: 124 192 255;
   --field-bg: #000000;
   --field-bg-hover: #0b0b0b;
   --field-border: rgba(255, 255, 255, 0.7);
@@ -279,8 +299,9 @@ html[data-skin="contrast"] {
 }
 
 /* ───────── «Бруталист»: лавандовый холст, белые карточки, графитовые панели ───────── */
-html[data-skin="noir"] {
-  --font-sans: var(--font-grotesk), var(--font-inter), system-ui, sans-serif;
+html[data-skin="noir"] { --font-sans: var(--font-grotesk), var(--font-inter), system-ui, sans-serif; }
+
+:is(html, .desktop-shell)[data-skin="noir"] {
   --bg: #c8c2cf;
   --bg-elev: #d2cdd8;
   --surface: #ffffff;
@@ -301,9 +322,13 @@ html[data-skin="noir"] {
   --accent-soft: #f4ff1e;
   --accent-line: #101214;
   --success: #1f8a55;
+  --success-rgb: 31 138 85;
   --warning: #8a6a00;
+  --warning-rgb: 138 106 0;
   --danger: #e2381f;
+  --danger-rgb: 226 56 31;
   --info: #3756d6;
+  --info-rgb: 55 86 214;
   --field-bg: #ffffff;
   --field-bg-hover: #faf9fb;
   --field-border: rgba(16, 18, 20, 0.18);
@@ -327,7 +352,7 @@ html[data-skin="noir"] {
 }
 
 /* ─────────────────────── «Нежная»: тёплые пастельные тона ─────────────────────── */
-html[data-skin="soft"] {
+:is(html, .desktop-shell)[data-skin="soft"] {
   --bg: #f5efe9;
   --bg-elev: #faf6f2;
   --surface: #fffdfb;
@@ -348,9 +373,13 @@ html[data-skin="soft"] {
   --accent-soft: rgb(217 140 114 / 0.15);
   --accent-line: rgb(217 140 114 / 0.5);
   --success: #3f9a78;
+  --success-rgb: 63 154 120;
   --warning: #b9822f;
+  --warning-rgb: 185 130 47;
   --danger: #cf5c5c;
+  --danger-rgb: 207 92 92;
   --info: #6b84c9;
+  --info-rgb: 107 132 201;
   --field-bg: #fffdfb;
   --field-border: rgba(120, 72, 50, 0.16);
   --nav-bg: #f9f3ee;
@@ -368,7 +397,7 @@ html[data-skin="soft"] {
 }
 
 /* ─────────────── «Графит»: серо-оранжевая — тёмно-серые панели и оранжевый акцент ─────────────── */
-html[data-skin="amber"] {
+:is(html, .desktop-shell)[data-skin="amber"] {
   --bg: #17191c;
   --bg-elev: #1b1e21;
   --surface: #202428;

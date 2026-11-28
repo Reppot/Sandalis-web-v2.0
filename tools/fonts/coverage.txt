@@ -1,0 +1,32 @@
+# Minimum required Unicode coverage, inclusive.
+# Printable ASCII, Western European accents, and Latin Extended-A.
+0020–007E
+00A0–00A1
+00A7
+00AA
+00AB
+00B0–00B1
+00B7
+00BA–00BB
+00BF–017F
+1E9E
+# Cyrillic basic alphabet and the Ukrainian Ґ/ґ.
+0400–045F
+0490–0491
+# Typographic punctuation, currency and interface symbols.
+2010–2011
+2013–2014
+2018–201A
+201C–201E
+2022
+2026
+202F
+2039–203A
+20AC
+20BD
+2116
+2190–2193
+2212
+2610
+2699
+2713

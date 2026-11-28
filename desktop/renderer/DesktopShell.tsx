@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { STORAGE_KEYS } from '@/shared/lib/storage';
+import { ASCII_FIELD, readAsciiPalette } from '@/shared/ui/ascii-field';
 import { useDesktopLocale, type DesktopLocale } from './desktop-i18n';
 import './desktop.css';
 
@@ -223,23 +224,14 @@ function AsciiFlow({ active, scene }: { active: boolean; scene: 'companion' | 'l
     const context = canvas?.getContext('2d', { alpha: true });
     if (!canvas || !context) return;
     let frame = 0;
-    let lastDraw = 0;
+    let lastDraw = -Infinity;
     let width = 0;
     let height = 0;
-    const cellWidth = 11;
-    const cellHeight = 15;
-    const glyphs = ' .,:;+=/\\|(){}[]<>01#@*';
+    const { cellWidth, cellHeight, glyphs, font } = ASCII_FIELD;
     const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-    let reduceMotion = motionQuery.matches;
-    const shell = document.querySelector<HTMLElement>('.desktop-shell');
-    let accentRgb = '244 63 82';
-    const syncPalette = () => {
-      const palette = getComputedStyle(shell ?? document.documentElement);
-      accentRgb = palette.getPropertyValue('--accent-rgb').trim() || accentRgb;
-    };
-    syncPalette();
-    const paletteObserver = new MutationObserver(syncPalette);
-    paletteObserver.observe(shell ?? document.documentElement, { attributes: true, attributeFilter: ['data-skin'] });
+    const shell = document.querySelector<HTMLElement>('.desktop-shell') ?? document.documentElement;
+    const paletteScene = scene === 'other' ? 'quiet' : scene;
+    let palette = readAsciiPalette(shell, paletteScene);
     const rain: Array<{ x: number; y: number; speed: number; length: number; drift: number; seed: number }> = [];
     let rainClock = 0;
     let rainSeed = 1;
@@ -264,19 +256,17 @@ function AsciiFlow({ active, scene }: { active: boolean; scene: 'companion' | 'l
         seed: randomRain() * 22,
       });
     };
-    const observer = new ResizeObserver(resize);
-    observer.observe(canvas);
-    resize();
     const draw = (now: number) => {
       frame = 0;
       if (document.hidden) return;
-      if (lastDraw && now - lastDraw < 33) {
+      const reduceMotion = motionQuery.matches || scene === 'other';
+      if (now - lastDraw < 33) {
         if (!reduceMotion) frame = requestAnimationFrame(draw);
         return;
       }
       lastDraw = now;
       context.clearRect(0, 0, width, height);
-      context.font = '12px "Cascadia Mono", "JetBrains Mono", monospace';
+      context.font = font;
       context.textBaseline = 'middle';
       const swing = reduceMotion ? 0 : Math.sin(now * (active ? 0.00014 : 0.0001));
       const flowPhase = reduceMotion ? 0 : now * (active ? 0.00052 : 0.00038);
@@ -295,9 +285,8 @@ function AsciiFlow({ active, scene }: { active: boolean; scene: 'companion' | 'l
             const y = streak.y - tail * cellHeight;
             if (y < 0 || y > height) continue;
             const fade = 1 - tail / (streak.length + 0.5);
-            context.fillStyle = tail === 0
-              ? `rgb(${accentRgb} / ${0.66 * fade})`
-              : `rgb(${accentRgb} / ${0.34 * fade})`;
+            const alpha = palette.alpha * fade * (tail === 0 ? 1 : 0.52);
+            context.fillStyle = `rgb(${palette.rgb} / ${alpha})`;
             context.fillText(glyphs[1 + Math.floor((streak.seed + tail + glyphPhase) % (glyphs.length - 1))], streak.x + sway, y);
           }
           if (!reduceMotion && streak.y - streak.length * cellHeight > height) {
@@ -323,7 +312,7 @@ function AsciiFlow({ active, scene }: { active: boolean; scene: 'companion' | 'l
           let offset = 0;
           if (scene === 'companion') {
             const along = Math.max(0, (x - companionSourceX) / Math.max(width - companionSourceX, 1));
-            const clockPulse = 0.5 + 0.5 * Math.sin(now * Math.PI * 2 / 3400);
+            const clockPulse = reduceMotion ? 0.5 : 0.5 + 0.5 * Math.sin(now * Math.PI * 2 / 3400);
             const centerY = companionSourceY + height * (0.105 * Math.sin(along * Math.PI * 2.2 + flowPhase * 1.4 + clockPulse * 0.8)
               + 0.052 * Math.sin(along * Math.PI * 4.2 - flowPhase * 0.8));
             const thickness = height * (0.205 + 0.035 * clockPulse + 0.015 * Math.sin(along * 6 + swing));
@@ -354,38 +343,35 @@ function AsciiFlow({ active, scene }: { active: boolean; scene: 'companion' | 'l
           }
           if (density < 0.025) continue;
           const index = Math.max(1, Math.min(glyphs.length - 1, Math.floor((density * 10 + turbulence * 7 + Math.abs(offset) / cellHeight) % glyphs.length)));
-          const alpha = Math.min(scene === 'companion' ? 0.43 : 0.49, 0.028 + density * (scene === 'companion' ? 0.39 : 0.44));
-          context.fillStyle = `rgb(${accentRgb} / ${alpha})`;
+          const alpha = palette.alpha * (0.08 + density * 0.92);
+          context.fillStyle = `rgb(${palette.rgb} / ${alpha})`;
           context.fillText(glyphs[index], x, y);
-          context.globalAlpha = 1;
         }
       }
       if (!reduceMotion) frame = requestAnimationFrame(draw);
     };
-    const syncMotion = () => {
-      reduceMotion = motionQuery.matches;
+    const refresh = () => {
       cancelAnimationFrame(frame);
-      frame = 0;
-      if (reduceMotion) draw(performance.now());
-      else if (!document.hidden) frame = requestAnimationFrame(draw);
+      frame = document.hidden ? 0 : requestAnimationFrame(draw);
+      lastDraw = -Infinity;
     };
-    const syncVisibility = () => {
-      if (document.hidden) {
-        cancelAnimationFrame(frame);
-        frame = 0;
-      } else if (reduceMotion) draw(performance.now());
-      else if (!frame) frame = requestAnimationFrame(draw);
-    };
-    motionQuery.addEventListener('change', syncMotion);
-    document.addEventListener('visibilitychange', syncVisibility);
-    if (reduceMotion) draw(performance.now());
-    else frame = requestAnimationFrame(draw);
+    const observer = new ResizeObserver(() => { resize(); refresh(); });
+    observer.observe(canvas);
+    const paletteObserver = new MutationObserver(() => {
+      palette = readAsciiPalette(shell, paletteScene);
+      refresh();
+    });
+    paletteObserver.observe(shell, { attributes: true, attributeFilter: ['data-skin'] });
+    motionQuery.addEventListener('change', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    resize();
+    refresh();
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
       paletteObserver.disconnect();
-      motionQuery.removeEventListener('change', syncMotion);
-      document.removeEventListener('visibilitychange', syncVisibility);
+      motionQuery.removeEventListener('change', refresh);
+      document.removeEventListener('visibilitychange', refresh);
     };
   }, [active, scene]);
   return <canvas ref={canvasRef} className="ascii-flow" aria-hidden="true" />;
