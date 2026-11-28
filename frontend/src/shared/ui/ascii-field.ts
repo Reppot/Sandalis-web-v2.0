@@ -1,7 +1,7 @@
 export const ASCII_FIELD = {
   cellWidth: 15,
   cellHeight: 19,
-  glyphs: " .,:;=+<>/\\|{}[]()01#@*",
+  glyphs: " .,:;=+<>/\\|{}[]()#@*",
   font: '11px "JetBrains Mono Variable", "Cascadia Mono", Consolas, monospace',
 };
 

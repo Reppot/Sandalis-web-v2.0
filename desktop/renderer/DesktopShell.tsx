@@ -10,6 +10,8 @@ type ScanStatus = {
   folder: string | null;
   fileName: string | null;
   message: string;
+  errorCode?: 'file-missing' | 'file-unavailable' | 'processor-missing' | 'read-failed' | 'wrong-file-type' | string;
+  continuousScanning?: boolean;
   stockpiles?: Array<Record<string, unknown>>;
   incomplete?: Array<{ type: string; hex: string }>;
   incompleteCount?: number;
@@ -18,7 +20,7 @@ type ScanStatus = {
 };
 type CompanionProfile = { displayName: string; avatarUrl: string | null; clanId: string; clanName: string; clanAvatarUrl: string | null; level: 'owner' | 'high' | 'medium' | 'basic' | 'custom' | 'guest' };
 type ScanReport = { processedAt: string; fileName: string; stockpiles: Array<Record<string, unknown>>; incomplete?: Array<{ type: string; hex: string }>; incompleteCount: number; total: number; sync?: ScanStatus['sync'] };
-type UpdateState = { status: 'idle' | 'checking' | 'current' | 'available' | 'downloading' | 'downloaded' | 'error'; currentVersion?: string; availableVersion?: string | null; percent?: number };
+type UpdateState = { status: 'idle' | 'checking' | 'current' | 'available' | 'downloading' | 'downloaded' | 'error'; currentVersion?: string; availableVersion?: string | null; percent?: number; errorKind?: 'check' | 'download' | 'install' };
 type DiscordSetup = {
   displayName: string;
   guilds: Array<{ id: string; name: string; iconUrl: string | null; clanId: string; clanName: string }>;
@@ -30,6 +32,8 @@ type DesktopApi = {
   chooseSaveFile: () => Promise<ScanStatus>;
   getCompanionStatus: () => Promise<ScanStatus>;
   setContinuousScanning: (enabled: boolean) => Promise<ScanStatus>;
+  scanNow: () => Promise<ScanStatus>;
+  openSaveFolder: () => Promise<{ ok?: boolean; error?: string }>;
   getCompanionProfile: () => Promise<CompanionProfile | null | undefined>;
   getLastScanReport: () => Promise<ScanReport | null>;
   exportDiagnostics: () => Promise<{ ok?: boolean; canceled?: boolean }>;
@@ -58,13 +62,19 @@ const labelSource: Record<DesktopTab, string> = {
   feedback: 'Обратная связь', mail: 'Почта', support: 'Поддержка', cabinet: 'Настройки',
 };
 const sections = Object.keys(labelSource).filter((key) => !['companion', 'links', 'report'].includes(key)) as Exclude<DesktopTab, 'companion' | 'links' | 'report'>[];
+const sectionGroups: Array<{ id: 'work' | 'help' | 'contact' | 'profile'; label: string; sections: typeof sections }> = [
+  { id: 'work', label: 'Работа', sections: ['tools', 'clan'] },
+  { id: 'help', label: 'Справка', sections: ['guide'] },
+  { id: 'contact', label: 'Связь', sections: ['mail', 'feedback', 'support'] },
+  { id: 'profile', label: 'Профиль', sections: ['cabinet'] },
+];
 const sectionDetailSource: Record<Exclude<DesktopTab, 'companion' | 'links' | 'report'>, string> = {
   tools: 'Производственные калькуляторы и рабочие инструменты.', clan: 'Склады, заказы и состояние клана.',
   guide: 'Обучение и справочные материалы Chronum.', feedback: 'Обратная связь команде проекта.',
   mail: 'Уведомления и сообщения аккаунта.', support: 'Помощь и контакты поддержки.', cabinet: 'Профиль и параметры аккаунта.',
 };
 const statusNameSource: Record<ScanStatus['state'], string> = {
-  waiting: 'Поиск файла', processing: 'Сканирование', ready: 'Готово', partial: 'Есть недоступные детали', error: 'Нужно выбрать файл', paused: 'Сканирование выключено',
+  waiting: 'Поиск файла', processing: 'Сканирование', ready: 'Готово', partial: 'Есть недоступные детали', error: 'Ошибка сканирования', paused: 'Автосканирование выключено',
 };
 const fmt = (value: unknown) => typeof value === 'string' || typeof value === 'number' ? String(value) : '—';
 const stockpileNames: Record<string, string> = {
@@ -82,21 +92,36 @@ const localizedScanMessage = (status: ScanStatus, t: (text: string, params?: Rec
   if (status.state === 'processing') return t('Читаю MapData.sav локально…');
   if (status.state === 'partial') return t('Распознано складов: {n}. Ещё {count} закреплённых объектов без доступных деталей — они не считаются пустыми.', { n: status.stockpiles?.length ?? 0, count: status.incompleteCount ?? 0 });
   if (status.state === 'ready') return t('Обработка завершена. Найдено складов: {n}.', { n: status.stockpiles?.length ?? 0 });
-  if (status.state === 'paused') return t('Постоянное сканирование выключено. Включите его, чтобы следить за обновлениями MapData.sav.');
-  if (status.state === 'error') return t(status.fileName ? 'Не удалось прочитать сохранение. Проверьте файл и повторите сканирование.' : 'MapData.sav не найден. Нажмите «Найти файл» и выберите сохранение вручную.');
+  if (status.state === 'paused') return t('Автосканирование выключено. Сохранение и отчёт не изменены.');
+  if (status.state === 'error') {
+    const errors: Record<string, string> = {
+      'file-missing': 'MapData.sav не найден. Выберите файл или откройте руководство.',
+      'file-unavailable': 'Выбранный MapData.sav недоступен. Укажите актуальный файл.',
+      'processor-missing': 'Не найден компонент сканирования. Скачайте диагностику и сообщите о проблеме.',
+      'wrong-file-type': 'Выбран неверный файл. Нужен MapData.sav.',
+      'read-failed': 'Не удалось прочитать MapData.sav. Проверьте файл и повторите сканирование.',
+    };
+    return t(errors[status.errorCode ?? ''] ?? (status.fileName ? 'Не удалось прочитать MapData.sav. Проверьте файл и повторите сканирование.' : 'MapData.sav не найден. Выберите файл или откройте руководство.'));
+  }
   if (status.state === 'waiting') return t('Поиск файла MapData.sav в сохранениях Foxhole.');
   return t(status.message);
 };
 const localizedSyncMessage = (sync: ScanStatus['sync'], t: (text: string) => string) => {
   if (!sync) return '';
   const stateDefaults: Record<string, string> = {
-    uploading: 'Отправляю обработанные склады в API…', synced: 'Скан синхронизирован с базой клана.',
-    'no-clan': 'Войдите через Discord и выберите сервер для синхронизации.',
-    'no-named-stocks': 'Нет складов с именем из игры для синхронизации.',
-    retrying: 'API временно недоступен. Повторю отправку позже.',
-    rejected: 'Сервер отклонил данные скана.',
+    uploading: 'Отправляю обработанные данные складов…', synced: 'Данные синхронизированы с выбранным кланом.',
+    'no-clan': 'Выберите сервер Discord для синхронизации.',
+    'no-named-stocks': 'В сохранении нет складов с игровыми именами для синхронизации.',
+    retrying: 'API временно недоступен. Повторю отправку автоматически.',
+    rejected: 'Сервер отклонил данные. Обратитесь в поддержку.',
   };
-  return t(sync.message) !== sync.message ? t(sync.message) : t(stateDefaults[sync.state] ?? 'Статус синхронизации обновлён.');
+  return t(stateDefaults[sync.state] ?? 'Статус синхронизации обновлён.');
+};
+
+const displayStockpileName = (stockpile: Record<string, unknown>, t: (text: string) => string) => {
+  if (typeof stockpile.name === 'string' && stockpile.name.trim()) return stockpile.name.trim();
+  const type = typeof stockpile.type === 'string' ? stockpile.type : '';
+  return stockpileNames[type] ? t(stockpileNames[type]) : type ? readableCode(type) : '—';
 };
 
 function QuestionIcon() {
@@ -109,6 +134,10 @@ function ProblemIcon() {
 
 function FolderIcon() {
   return <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H10l2 2h6.5A2.5 2.5 0 0 1 21 9.5v8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z" /><path d="M3.5 10h17" /></svg>;
+}
+
+function RefreshIcon() {
+  return <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M16.5 9a6.5 6.5 0 0 0-11.2-4L3.5 7"/><path d="M3.5 3.8V7h3.2M3.5 11a6.5 6.5 0 0 0 11.2 4l1.8-2"/><path d="M16.5 16.2V13h-3.2"/></svg>;
 }
 
 function DiscordIcon() {
@@ -145,14 +174,27 @@ function InternalLinkBoard({ onOpen }: { onOpen: (tab: Exclude<DesktopTab, 'comp
   const sectionDetails = Object.fromEntries(Object.entries(sectionDetailSource).map(([key, value]) => [key, t(value)])) as typeof sectionDetailSource;
   return <section className="internal-link-board" aria-labelledby="link-board-title">
     <header className="link-board-heading">
-      <div><h1 id="link-board-title">{t('Модули')}</h1></div>
-      <b><strong>{String(sections.length).padStart(2, '0')}</strong><span>{t('модулей')}</span></b>
+      <h1 id="link-board-title">{t('Разделы Chronum')}</h1>
     </header>
-    <div className="link-board-grid">
-      {sections.map((section, index) => <button className={`link-board-item link-${section}`} key={section} onClick={() => onOpen(section)}>
-        <span className="link-board-copy"><small className="link-board-index">{t('МОДУЛЬ')} {String(index + 1).padStart(2, '0')}</small><strong>{labels[section]}</strong><small className="link-board-description">{sectionDetails[section]}</small></span>
-        <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 10h11M10 5l5 5-5 5" /></svg>
-      </button>)}
+    <div className="link-atlas">
+      <div className="link-atlas-art" aria-hidden="true">
+        <span className="link-atlas-signal" />
+        <picture className="link-atlas-figure">
+          <source media="(max-width: 680px)" srcSet="/chronomancer-icon.png" />
+          <source media="(max-width: 1080px)" srcSet="/chronomancer-mascot-medium.png" />
+          <img src="/chronomancer-mascot.png" alt="" width="1086" height="1448" />
+        </picture>
+      </div>
+      {sectionGroups.map((group) => <section className={`link-atlas-group link-group-${group.id}`} key={group.id} aria-labelledby={`link-group-${group.id}`}>
+        <h2 id={`link-group-${group.id}`}>{t(group.label)}</h2>
+        <div className="link-atlas-route">
+          {group.sections.map((section) => <button className={`link-board-item link-${section}`} key={section} onClick={() => onOpen(section)}>
+            <span className="link-atlas-node" aria-hidden="true" />
+            <span className="link-board-copy"><strong>{labels[section]}</strong><small>{sectionDetails[section]}</small></span>
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 10h11M10 5l5 5-5 5" /></svg>
+          </button>)}
+        </div>
+      </section>)}
     </div>
   </section>;
 }
@@ -374,7 +416,7 @@ function AsciiFlow({ active, scene }: { active: boolean; scene: 'companion' | 'l
       document.removeEventListener('visibilitychange', refresh);
     };
   }, [active, scene]);
-  return <canvas ref={canvasRef} className="ascii-flow" aria-hidden="true" />;
+  return <canvas ref={canvasRef} className="ascii-flow" data-scene={scene} aria-hidden="true" />;
 }
 
 export default function DesktopShell() {
@@ -390,6 +432,9 @@ export default function DesktopShell() {
   const [status, setStatus] = React.useState<ScanStatus>({ state: 'waiting', folder: null, fileName: null, message: 'Ищу MapData.sav в папке сохранений Foxhole.' });
   const [continuousScanning, setContinuousScanning] = React.useState(true);
   const [scanToggleBusy, setScanToggleBusy] = React.useState(false);
+  const [scanToggleError, setScanToggleError] = React.useState(false);
+  const [scanActionBusy, setScanActionBusy] = React.useState(false);
+  const [saveFolderError, setSaveFolderError] = React.useState(false);
   const [reloadKey, setReloadKey] = React.useState(0);
   const [authQuery, setAuthQuery] = React.useState('');
   const [windowMaximized, setWindowMaximized] = React.useState(false);
@@ -618,12 +663,12 @@ export default function DesktopShell() {
   React.useEffect(() => {
     const api = getApi();
     if (!api) { refreshProfile(); return; }
-    api.getCompanionStatus().then((next) => { if (next?.state) { setStatus(next); setContinuousScanning(next.state !== 'paused'); } }).catch(() => {});
+    api.getCompanionStatus().then((next) => { if (next?.state) { setStatus(next); setContinuousScanning(typeof next.continuousScanning === 'boolean' ? next.continuousScanning : next.state !== 'paused'); } }).catch(() => {});
     api.getLastScanReport().then(setLastReport).catch(() => {});
     refreshProfile();
     const profileTimer = window.setInterval(refreshProfile, 20000);
     const unlisten = api.onCompanionStatus((next) => {
-      if (next?.state) { setStatus(next); setContinuousScanning(next.state !== 'paused'); }
+      if (next?.state) { setStatus(next); setContinuousScanning(typeof next.continuousScanning === 'boolean' ? next.continuousScanning : next.state !== 'paused'); }
       if (next?.processedAt) void api.getLastScanReport().then(setLastReport).catch(() => {});
     });
     return () => { window.clearInterval(profileTimer); unlisten(); };
@@ -683,7 +728,38 @@ export default function DesktopShell() {
       refreshFrameHistory(target);
     }
   };
-  const chooseFile = async () => { const api = getApi(); if (api) { const next = await api.chooseSaveFile(); if (next?.state) setStatus(next); } };
+  const chooseFile = React.useCallback(async () => {
+    const api = getApi();
+    if (!api) return;
+    try {
+      const next = await api.chooseSaveFile();
+      if (next?.state) {
+        setStatus(next);
+        if (typeof next.continuousScanning === 'boolean') setContinuousScanning(next.continuousScanning);
+      }
+    } catch { setSaveFolderError(true); }
+  }, []);
+  const scanSaveNow = React.useCallback(async () => {
+    const api = getApi();
+    if (!api || scanActionBusy) return;
+    setScanActionBusy(true);
+    setSaveFolderError(false);
+    try {
+      const next = await api.scanNow();
+      if (next?.state) {
+        setStatus(next);
+        if (typeof next.continuousScanning === 'boolean') setContinuousScanning(next.continuousScanning);
+      }
+    } catch { setSaveFolderError(true); }
+    finally { setScanActionBusy(false); }
+  }, [scanActionBusy]);
+  const openSaveFolder = async () => {
+    const api = getApi();
+    if (!api) return;
+    setSaveFolderError(false);
+    const result = await api.openSaveFolder().catch(() => ({ ok: false }));
+    if (!result?.ok) setSaveFolderError(true);
+  };
   const login = async () => { await getApi()?.openDiscordLogin(); };
   const openSettings = () => openSection('cabinet');
   const exportDiagnostics = async () => {
@@ -695,17 +771,58 @@ export default function DesktopShell() {
       setDiagnosticsExportStatus(result?.ok ? 'saved' : result?.canceled ? 'idle' : 'error');
     } catch { setDiagnosticsExportStatus('error'); }
   };
-  const downloadUpdate = async () => { await getApi()?.downloadUpdate(); };
-  const installUpdate = async () => { await getApi()?.installUpdate(); };
+  const downloadUpdate = async () => {
+    setUpdateDismissedVersion(null);
+    const api = getApi();
+    if (!api) return;
+    try {
+      const started = await api.downloadUpdate();
+      if (!started) setUpdateState((current) => ({ ...current, status: 'error', errorKind: 'download' }));
+    } catch { setUpdateState((current) => ({ ...current, status: 'error', errorKind: 'download' })); }
+  };
+  const installUpdate = async () => {
+    try {
+      const installed = await getApi()?.installUpdate();
+      if (installed === false) setUpdateState((current) => ({ ...current, status: 'error', errorKind: 'install' }));
+    } catch { setUpdateState((current) => ({ ...current, status: 'error', errorKind: 'install' })); }
+  };
+  const retryUpdate = async () => {
+    setUpdateDismissedVersion(null);
+    if (updateState.availableVersion) { await downloadUpdate(); return; }
+    const next = await getApi()?.checkForUpdates().catch(() => ({ status: 'error' as const }));
+    if (next) setUpdateState(next);
+  };
   const toggleContinuousScanning = async () => {
     const api = getApi();
     if (!api || scanToggleBusy) return;
     setScanToggleBusy(true);
+    setScanToggleError(false);
     try {
       const next = await api.setContinuousScanning(!continuousScanning);
-      if (next?.state) { setStatus(next); setContinuousScanning(next.state !== 'paused'); }
-    } finally { setScanToggleBusy(false); }
+      if (next?.state) {
+        setStatus(next);
+        setContinuousScanning(typeof next.continuousScanning === 'boolean' ? next.continuousScanning : next.state !== 'paused');
+      }
+    } catch { setScanToggleError(true); }
+    finally { setScanToggleBusy(false); }
   };
+  React.useEffect(() => {
+    const onShortcut = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      const target = event.target;
+      if (target instanceof HTMLElement && (target.isContentEditable || target.matches('input, textarea, select, [role="textbox"]'))) return;
+      const key = event.key.toLowerCase();
+      if (key === 'r') { event.preventDefault(); void scanSaveNow(); }
+      else if (key === 'o') { event.preventDefault(); void chooseFile(); }
+      else if (key === ',') {
+        event.preventDefault();
+        setOpenTabs((tabs) => tabs.includes('cabinet') ? tabs : [...tabs, 'cabinet']);
+        navigateTab('cabinet');
+      }
+    };
+    window.addEventListener('keydown', onShortcut);
+    return () => window.removeEventListener('keydown', onShortcut);
+  }, [chooseFile, navigateTab, scanSaveNow]);
   const totalStockpiles = (status.stockpiles?.length ?? 0) + (status.incompleteCount ?? 0);
 
   return <main className="desktop-shell">
@@ -713,7 +830,6 @@ export default function DesktopShell() {
     <header className="desktop-topbar">
       <div className="desktop-brand"><span className="desktop-mark" title="Chronum"><img src="/chronomancer-icon.png" width={44} height={44} alt="" /></span><span>Chronum</span><i>FOXHOLE LOGI</i><small className="desktop-version">v{process.env.NEXT_PUBLIC_CHRONUM_VERSION}</small></div>
       <div className="desktop-topbar-actions">
-        {status.state !== 'waiting' && <div className="desktop-live" role="status" aria-label={status.state === 'processing' ? 'Локальное сканирование' : statusNames[status.state]} title={status.state === 'processing' ? 'Локальное сканирование' : statusNames[status.state]}><b className={status.state === 'error' ? 'is-error' : status.state === 'processing' ? 'is-working' : ''} /></div>}
         <div className="desktop-problem-menu">
           <button type="button" className="desktop-problem-trigger" onClick={() => { setProblemPanelOpen((open) => !open); setDiagnosticsExportStatus('idle'); }} aria-label={t('Сообщить о проблеме')} aria-expanded={problemPanelOpen} aria-controls="desktop-problem-panel"><ProblemIcon /><span>{t('Сообщить о проблеме')}</span></button>
           {problemPanelOpen && <section className="desktop-problem-panel" id="desktop-problem-panel" aria-labelledby="desktop-problem-title">
@@ -736,16 +852,17 @@ export default function DesktopShell() {
       </div>
     </header>
 
-    {updateState.availableVersion && ['available', 'downloading', 'downloaded'].includes(updateState.status) && updateDismissedVersion !== updateState.availableVersion && <div className="desktop-update-scrim">
+    {(['available', 'downloading', 'downloaded'].includes(updateState.status) && updateState.availableVersion || updateState.status === 'error') && updateDismissedVersion !== (updateState.availableVersion ?? 'update-error') && <div className="desktop-update-scrim">
       <section className="desktop-update-dialog" role="dialog" aria-modal="true" aria-labelledby="desktop-update-title">
-        <h2 id="desktop-update-title">{t('Доступна версия {version}', { version: updateState.availableVersion })}</h2>
-        <p>{t('При запуске приложение проверяет обновления, но не скачивает их без вашего согласия.')}</p>
+        <h2 id="desktop-update-title">{updateState.status === 'error' ? t(updateState.errorKind === 'install' ? 'Не удалось установить обновление.' : updateState.errorKind === 'download' || updateState.availableVersion ? 'Не удалось скачать обновление.' : 'Не удалось проверить обновления.') : t('Доступна версия {version}', { version: updateState.availableVersion ?? '' })}</h2>
+        <p>{updateState.status === 'error' ? t('Проверьте подключение и попробуйте ещё раз.') : t('При запуске приложение проверяет обновления, но не скачивает их без вашего согласия.')}</p>
         {updateState.status === 'downloading' && <div className="desktop-update-progress"><progress max={100} value={updateState.percent ?? 0} /><span>{t('Скачивание: {percent}%', { percent: updateState.percent ?? 0 })}</span></div>}
         {updateState.status === 'downloaded' && <p>{t('Обновление готово к установке.')}</p>}
         <div className="desktop-update-actions">
           {updateState.status === 'available' && <button type="button" className="desktop-update-primary" onClick={() => void downloadUpdate()}>{t('Скачать обновление')}</button>}
           {updateState.status === 'downloaded' && <button type="button" className="desktop-update-primary" onClick={() => void installUpdate()}>{t('Обновить и перезапустить')}</button>}
-          {updateState.status !== 'downloading' && <button type="button" className="desktop-update-secondary" onClick={() => setUpdateDismissedVersion(updateState.availableVersion ?? null)}>{t('Позже')}</button>}
+          {updateState.status === 'error' && <button type="button" className="desktop-update-primary" onClick={() => void (updateState.errorKind === 'install' ? installUpdate() : retryUpdate())}>{t(updateState.errorKind === 'install' ? 'Повторить установку' : updateState.errorKind === 'download' || updateState.availableVersion ? 'Повторить загрузку' : 'Проверить снова')}</button>}
+          <button type="button" className="desktop-update-secondary" onClick={() => setUpdateDismissedVersion(updateState.availableVersion ?? 'update-error')}>{t('Позже')}</button>
         </div>
       </section>
     </div>}
@@ -777,7 +894,8 @@ export default function DesktopShell() {
         return <div key={tab} className="companion-page" style={{ display: active === tab ? 'block' : 'none' }}>
         <div className={`companion-desktop${status.state === 'processing' ? ' is-scanning' : ''}`}>
           <aside className="guardian-rail" aria-label={t('Маскот локального сканера')}>
-            <button type="button" className={`continuous-scan-toggle${continuousScanning ? ' is-on' : ''}`} role="switch" aria-checked={continuousScanning} aria-busy={scanToggleBusy} disabled={scanToggleBusy} onClick={() => void toggleContinuousScanning()}><span>{t('Постоянное сканирование')}</span><i aria-hidden="true" /></button>
+            <button type="button" className={`continuous-scan-toggle${continuousScanning ? ' is-on' : ''}`} role="switch" aria-label={t('Автосканирование')} title={t('Автосканирование следит за изменениями MapData.sav.')} aria-checked={continuousScanning} aria-busy={scanToggleBusy} disabled={scanToggleBusy} onClick={() => void toggleContinuousScanning()}><span>{t('Автосканирование')}</span><i aria-hidden="true" /></button>
+            {scanToggleError && <p className="scan-toggle-error" role="alert">{t('Не удалось изменить настройку. Повторите попытку.')}</p>}
             <picture className="guardian-picture"><source media="(max-width: 1080px), (max-height: 720px)" srcSet="/chronomancer-mascot-medium.png" /><img className="guardian-portrait" src="/chronomancer-mascot.png" width={1070} height={1536} alt={t('Маскот Chronum')} /></picture>
           </aside>
           <div className="companion-workspace">
@@ -795,7 +913,7 @@ export default function DesktopShell() {
                 <div className="scan-panel-title"><span className="scan-panel-icon"><FolderIcon /></span><h2 id="save-file-title">{t('Файл сохранения')}</h2>
                   <details className="save-help">
                     <summary aria-label={t('Где найти MapData.sav')} title={t('Где найти файл')}><QuestionIcon /></summary>
-                    <div className="save-help-popover"><strong>{t('Где найти MapData.sav')}</strong><p>{t('Обычно Foxhole сохраняет файл здесь:')}</p><code>%LOCALAPPDATA%\Foxhole\Saved\SaveGames</code><p>{t('Найдите файл с именем, оканчивающимся на _MapData.sav, и выберите его. Компаньон будет перечитывать его при обновлении.')}</p></div>
+                    <div className="save-help-popover"><strong>{t('Где найти MapData.sav')}</strong><p>{t('Папка сохранений на этом компьютере:')}</p><code>{status.folder ?? t('Папка сохранений пока недоступна.')}</code><p>{t('Найдите файл с именем, оканчивающимся на _MapData.sav, и выберите его. Компаньон будет перечитывать его при обновлении.')}</p><button type="button" onClick={() => openSection('guide')}>{t('Открыть руководство')}</button></div>
                   </details>
                 </div>
                 <span className="scan-state"><i />{statusNames[status.state]}</span>
@@ -803,15 +921,30 @@ export default function DesktopShell() {
 
               <div className="scan-file-row">
                 <span className="scan-file-mark"><FolderIcon /></span>
-                <div className="scan-file-copy"><strong>{status.fileName ?? (status.state === 'error' ? t('Файл не найден') : t('Идёт поиск MapData.sav…'))}</strong><span>{status.folder ?? '%LOCALAPPDATA%/Foxhole/Saved/SaveGames'}</span></div>
-                <button className="button-primary" onClick={chooseFile}>{status.fileName ? t('Сменить файл') : t('Найти файл')}</button>
+                <div className="scan-file-copy"><strong>{status.fileName ?? (status.state === 'error' ? t('Файл не найден') : t('Идёт поиск MapData.sav…'))}</strong><span>{status.folder ?? t('Папка сохранений пока недоступна.')}</span></div>
+                <button className="button-primary" title={t('Выбрать MapData.sav · Ctrl+O')} onClick={chooseFile}>{status.fileName ? t('Сменить файл') : t('Найти файл')}</button>
               </div>
 
-              <div className="scan-feedback" role="status" aria-live="polite">
-                <span className="scan-feedback-light" />
-                <div><strong>{statusNames[status.state]}</strong><p>{localizedScanMessage(status, t)}</p></div>
+              <div className="scan-actions">
+                <button type="button" className="scan-action-primary" disabled={!status.folder || status.state === 'processing' || scanActionBusy} title={t('Сканировать сейчас · Ctrl+R')} onClick={() => void scanSaveNow()}><RefreshIcon />{scanActionBusy || status.state === 'processing' ? t('Сканирование…') : t('Сканировать сейчас')}</button>
+                <button type="button" className="scan-action-secondary" disabled={!status.folder} onClick={() => void openSaveFolder()}>{t('Открыть папку')}</button>
               </div>
-              {status.sync && <p className={`scan-sync-status is-${status.sync.state}`} role="status">{status.sync.message}</p>}
+              {saveFolderError && <p className="scan-action-error" role="alert">{t('Не удалось выполнить действие. Проверьте путь к сохранению и повторите попытку.')}</p>}
+              <p className="scan-privacy-note">{t('Исходный .sav остаётся на компьютере. На сайт отправляются только обработанные данные складов.')}</p>
+              {status.state !== 'waiting' && <div className="scan-feedback" role="status" aria-live="polite">
+                <span className="scan-feedback-light" />
+                <div><p>{localizedScanMessage(status, t)}</p></div>
+              </div>}
+              {status.state === 'error' && <div className="scan-recovery-actions">
+                {status.errorCode === 'processor-missing' ? <button type="button" onClick={() => setProblemPanelOpen(true)}>{t('Сообщить о проблеме')}</button>
+                  : status.errorCode === 'file-missing' ? <button type="button" onClick={() => openSection('guide')}>{t('Открыть руководство')}</button>
+                    : <button type="button" onClick={() => void scanSaveNow()} disabled={scanActionBusy}>{t('Повторить сканирование')}</button>}
+                {(status.errorCode === 'file-missing' || status.errorCode === 'file-unavailable' || status.errorCode === 'wrong-file-type') && <button type="button" onClick={chooseFile}>{t('Выбрать файл')}</button>}
+              </div>}
+              {status.sync && <div className={`scan-sync-status is-${status.sync.state}`} role="status"><span>{localizedSyncMessage(status.sync, t)}</span>
+                {status.sync.state === 'no-clan' && <button type="button" onClick={() => void loadServerSetup()}>{t('Выбрать сервер Discord')}</button>}
+                {status.sync.state === 'rejected' && <button type="button" onClick={() => openSection('support')}>{t('Открыть поддержку')}</button>}
+              </div>}
             </section>
 
             <section className="account-panel" aria-labelledby="account-title">
@@ -838,9 +971,10 @@ export default function DesktopShell() {
                   {!serverSetup.joins.length && !serverSetup.guilds.length && !serverSetup.memberships.length && <p className="server-setup-status">{t('Для аккаунта пока не найдено доступных кланов.')}</p>}
                 </div> : null}
                 {serverSetupError && <p className="server-setup-error" role="alert">{t(serverSetupError) !== serverSetupError ? t(serverSetupError) : t('Не удалось выполнить действие. Попробуйте снова.')}</p>}
+                {serverSetupError && !serverSetup && <button className="profile-retry" onClick={() => void loadServerSetup()}>{t('Проверить снова')}</button>}
                 <button className="server-setup-cancel" onClick={() => { setServerSetupOpen(false); setServerSetupError(''); }}>{t('Назад к компаньону')}</button>
               </> : profile ? <>
-                <div className="account-copy"><h2 id="account-title">{t('Профиль Chronum')}</h2><p>{profile.clanId ? t('Активный сервер: {name}.', { name: profile.clanName || profile.clanId }) : t('Вход выполнен.')} {status.sync ? localizedSyncMessage(status.sync, t) : t('Скан будет синхронизирован после обработки и проверки прав доступа.')}</p></div>
+                <div className="account-copy"><h2 id="account-title">{t('Профиль Chronum')}</h2><p>{profile.clanId ? t('Активный сервер: {name}.', { name: profile.clanName || profile.clanId }) : t('Вход выполнен.')}</p></div>
                 <div className="companion-profile">
                   {profile.avatarUrl ? <img className="companion-avatar" src={profile.avatarUrl} alt={`Аватар ${profile.displayName}`} width={43} height={43} /> : <span className="companion-avatar companion-avatar-fallback">{profile.displayName.slice(0, 1).toUpperCase()}</span>}
                   <div className="companion-profile-copy"><strong>{profile.displayName}</strong></div>
@@ -851,8 +985,8 @@ export default function DesktopShell() {
                 </div>
                 {profile.clanId && <div className="server-context"><span className="server-context-icon">{profile.clanAvatarUrl ? <img src={profile.clanAvatarUrl} alt="" width={29} height={29} /> : profile.clanName.slice(0, 1).toUpperCase()}</span><div><strong>{profile.clanName || profile.clanId}</strong></div></div>}
                 <div className="profile-server-actions">
-                  <button className="profile-server-change" onClick={login}>{t('Сменить сервер')}</button>
-                  <span>{t('Переподключите Discord, чтобы выбрать другой сервер.')}</span>
+                  <button className="profile-server-change" onClick={() => void loadServerSetup()}>{t('Сменить сервер')}</button>
+                  <span>{t('Выберите другой сервер, не выходя из аккаунта.')}</span>
                 </div>
               </> : profileLoading ? <div className="account-copy"><h2 id="account-title">{t('Проверяю аккаунт')}</h2><p>{profileSlow ? t('Жду ответа сайта. Это может занять около минуты.') : t('Сверяю текущий вход Chronum.')}</p></div>
                 : profileUnavailable ? <div className="account-copy"><h2 id="account-title">{t('Нет связи с сайтом')}</h2><p>{t('Статус входа пока не удалось проверить.')}</p><button className="profile-retry" onClick={() => refreshProfile(true)}>{t('Проверить снова')}</button></div>
@@ -870,7 +1004,7 @@ export default function DesktopShell() {
                 <div><b>{status.stockpiles?.length ?? 0}</b><span>{t('с доступными деталями')}</span></div>
                 {!!status.incompleteCount && <div className="scan-incomplete"><b>{status.incompleteCount}</b><span>{t('без игровых деталей')}</span></div>}
               </div> : <p className="scan-empty">{status.state === 'processing' ? t('Жду окончания локального сканирования.') : t('Результаты появятся после первого сканирования MapData.sav.')}</p>}
-              {(status.stockpiles?.length ?? 0) > 0 && <div className="stockpile-list">{status.stockpiles!.map((stockpile, index) => <div className="stockpile-row" key={`${fmt(stockpile.name)}-${index}`}><b>{fmt(stockpile.name ?? stockpile.type)}</b><span>{fmt(stockpile.hex)}</span><span>{Array.isArray(stockpile.items) ? `${stockpile.items.length} ${t('поз.')}` : t('Детали доступны')}</span></div>)}</div>}
+              {(status.stockpiles?.length ?? 0) > 0 && <div className="stockpile-list">{status.stockpiles!.map((stockpile, index) => <div className="stockpile-row" key={`${fmt(stockpile.name)}-${index}`}><b>{displayStockpileName(stockpile, t)}</b><span>{typeof stockpile.hex === 'string' ? readableCode(stockpile.hex) : '—'}</span><span>{Array.isArray(stockpile.items) ? `${stockpile.items.length} ${t('поз.')}` : t('Детали доступны')}</span></div>)}</div>}
               {!!status.incompleteCount && <p className="scan-incomplete-note">{t('Эти объекты не считаются пустыми: игра не предоставила их последние детали.')}</p>}
             </section>
           </div>

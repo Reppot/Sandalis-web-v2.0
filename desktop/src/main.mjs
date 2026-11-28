@@ -218,7 +218,7 @@ async function readPreferences() {
   try { return JSON.parse(await readFile(preferencesFile, 'utf8')); } catch { return {}; }
 }
 function publishCompanionStatus(patch) {
-  companionStatus = { ...companionStatus, ...patch };
+  companionStatus = { ...companionStatus, ...patch, continuousScanning };
   mainWindow?.webContents.send('companion:status', companionStatus);
 }
 
@@ -449,13 +449,15 @@ async function runScanUpload(ses) {
   const current = pendingScanUpload;
   await persistScanSync(current.report, { state: 'uploading', message: 'Отправляю обработанные склады в API…', clanId: current.clanId });
   try {
-    if (scanUploadAttempts > 0) {
-      const activeClanId = await currentClanId(ses);
-      if (activeClanId !== current.clanId) {
-        pendingScanUpload = null;
-        await persistScanSync(current.report, { state: 'no-clan', message: 'Активный сервер изменился. Новый скан будет отправлен в выбранный клан.', clanId: activeClanId });
-        return;
-      }
+    const activeClanId = await currentClanId(ses);
+    if (activeClanId !== current.clanId) {
+      pendingScanUpload = null;
+      await persistScanSync(current.report, {
+        state: 'no-clan',
+        message: 'Активный сервер изменился. Новый скан будет отправлен в выбранный клан.',
+        clanId: activeClanId ?? undefined,
+      });
+      return;
     }
     const endpoint = SERVER_URL + '/api/v1/stockpiles/import-scan';
     const headers = new Headers({ Accept: 'application/json', 'Content-Type': 'application/json' });
@@ -631,8 +633,8 @@ async function findSaveFile(folder) {
   return candidates.filter((x) => x?.info.isFile()).sort((a, b) => b.info.mtimeMs - a.info.mtimeMs)[0] ?? null;
 }
 
-async function processSaveFile(file, signature) {
-  if (scanInProgress || !file || quitting || !continuousScanning) return;
+async function processSaveFile(file, signature, force = false) {
+  if (scanInProgress || !file || quitting || (!continuousScanning && !force)) return;
   scanInProgress = true;
   const scanStartedAt = Date.now();
   let fileSize = null;
@@ -681,7 +683,7 @@ async function processSaveFile(file, signature) {
       stderrLineCount: stderr.trim().split(/\r?\n/).length,
       containsError: /error|exception|failed|ошибка|сбой/i.test(stderr),
     });
-    if (!continuousScanning || quitting) return;
+    if ((!continuousScanning && !force) || quitting) return;
     let stockpiles = [];
     try {
       const payload = JSON.parse(await readFile(output, 'utf8'));
@@ -710,8 +712,16 @@ async function processSaveFile(file, signature) {
     void queueScanUpload(desktopSession, lastScanReport);
   } catch (error) {
     diagnostics?.error('scan.failed', { code: error.code ?? null, error: error.message, durationMs: Date.now() - scanStartedAt });
-    if (!continuousScanning) return;
-    publishCompanionStatus({ state: 'error', folder: saveFolder, fileName: path.basename(file), message: error.code === 'ENOENT' ? 'Локальный обработчик fs.exe не найден. Пересоберите приложение.' : `Не удалось прочитать сохранение: ${error.message}` });
+    if ((!continuousScanning && !force) || quitting) return;
+    const helperAvailable = await stat(helper).then((info) => info.isFile()).catch(() => false);
+    const fileAvailable = await stat(file).then((info) => info.isFile()).catch(() => false);
+    const errorCode = !helperAvailable ? 'processor-missing' : !fileAvailable ? 'file-unavailable' : 'read-failed';
+    publishCompanionStatus({
+      state: 'error', folder: saveFolder, fileName: path.basename(file), errorCode,
+      message: errorCode === 'processor-missing' ? 'Локальный обработчик fs.exe не найден.'
+        : errorCode === 'file-unavailable' ? 'Выбранный MapData.sav недоступен.'
+          : `Не удалось прочитать сохранение: ${error.message}`,
+    });
   } finally {
     await rm(tempDir, { recursive: true, force: true }).catch(() => {});
     scanInProgress = false;
@@ -725,16 +735,17 @@ async function pollSaveFolder() {
       ? { file: saveFile, info: await stat(saveFile) }
       : await findSaveFile(saveFolder);
     if (!candidate) {
-      publishCompanionStatus({ state: 'error', folder: saveFolder, fileName: null, stockpiles: [], incompleteCount: 0, processedAt: null, message: 'MapData.sav не найден. Нажмите «Найти файл» и выберите сохранение вручную.' });
+      publishCompanionStatus({ state: 'error', folder: saveFolder, fileName: null, errorCode: 'file-missing', stockpiles: [], incompleteCount: 0, processedAt: null, message: 'MapData.sav не найден.' });
       return;
     }
     const signature = `${candidate.file}:${candidate.info.size}:${candidate.info.mtimeMs}`;
     if (signature !== lastSaveSignature) await processSaveFile(candidate.file, signature);
   } catch (error) {
     const missing = error.code === 'ENOENT';
+    const errorCode = missing ? (saveFile ? 'file-unavailable' : 'file-missing') : 'read-failed';
     publishCompanionStatus({
       state: 'error', folder: saveFolder, fileName: null, stockpiles: [], incompleteCount: 0,
-      processedAt: null,
+      processedAt: null, errorCode,
       message: missing
         ? saveFile
           ? 'Выбранный MapData.sav недоступен. Нажмите «Найти файл» и укажите актуальное сохранение.'
@@ -748,7 +759,7 @@ async function watchSaveFolder(folder) {
   lastSaveSignature = null;
   saveWatcher?.close();
   if (scanTimer) clearInterval(scanTimer);
-  companionStatus = { state: 'waiting', folder, fileName: null, stockpiles: [], incompleteCount: 0, message: 'Ищу последнее сохранение Foxhole…' };
+  companionStatus = { state: 'waiting', folder, fileName: null, stockpiles: [], incompleteCount: 0, message: 'Ищу последнее сохранение Foxhole…', continuousScanning };
   if (!continuousScanning) {
     publishCompanionStatus({ state: 'paused', message: 'Постоянное сканирование выключено. Включите его, чтобы следить за обновлениями MapData.sav.' });
   } else if (folder) {
@@ -768,23 +779,45 @@ async function clearAbandonedScanTemps() {
 }
 
 async function setContinuousScanning(enabled) {
-  continuousScanning = enabled;
   const prefs = await readPreferences();
-  await writeFile(preferencesFile, JSON.stringify({ ...prefs, offlineGuest, saveFolder, saveFile, continuousScanning }), 'utf8');
+  await writeFile(preferencesFile, JSON.stringify({ ...prefs, offlineGuest, saveFolder, saveFile, continuousScanning: enabled }), 'utf8');
+  continuousScanning = enabled;
   if (!enabled) {
     saveWatcher?.close(); saveWatcher = null;
     if (scanTimer) clearInterval(scanTimer);
     scanTimer = null;
-    scanChild?.kill();
-    publishCompanionStatus({ state: 'paused', message: 'Постоянное сканирование выключено. Сохранение и предыдущий отчёт не изменены.' });
+    publishCompanionStatus({ state: 'paused', message: 'Автосканирование выключено. Сохранение и предыдущий отчёт не изменены.' });
     return companionStatus;
   }
   return watchSaveFolder(saveFolder);
 }
 
+async function scanSaveNow() {
+  if (quitting || scanInProgress || !saveFolder) return companionStatus;
+  try {
+    const candidate = saveFile
+      ? { file: saveFile, info: await stat(saveFile) }
+      : await findSaveFile(saveFolder);
+    if (!candidate) {
+      publishCompanionStatus({ state: 'error', folder: saveFolder, fileName: null, errorCode: 'file-missing', message: 'MapData.sav не найден.' });
+      return companionStatus;
+    }
+    const signature = `${candidate.file}:${candidate.info.size}:${candidate.info.mtimeMs}`;
+    await processSaveFile(candidate.file, signature, true);
+  } catch (error) {
+    const missing = error.code === 'ENOENT';
+    publishCompanionStatus({
+      state: 'error', folder: saveFolder, fileName: saveFile ? path.basename(saveFile) : null,
+      errorCode: missing ? (saveFile ? 'file-unavailable' : 'file-missing') : 'read-failed',
+      message: missing ? 'Выбранный MapData.sav недоступен.' : `Не удалось прочитать сохранение: ${error.message}`,
+    });
+  }
+  return companionStatus;
+}
+
 async function setSaveFile(file) {
   if (!/_MapData\.sav$/i.test(path.basename(file))) {
-    publishCompanionStatus({ state: 'error', folder: path.dirname(file), fileName: path.basename(file), message: 'Выберите файл Foxhole с именем *_MapData.sav.' });
+    publishCompanionStatus({ state: 'error', folder: path.dirname(file), fileName: path.basename(file), errorCode: 'wrong-file-type', message: 'Выберите файл Foxhole с именем *_MapData.sav.' });
     return companionStatus;
   }
   saveFile = file;
@@ -964,6 +997,12 @@ if (locked) app.whenReady().then(async () => {
     if (result.canceled || !result.filePaths[0]) return companionStatus;
     return setSaveFile(result.filePaths[0]);
   });
+  ipcMain.handle('companion:open-save-folder', async (event) => {
+    if (!trustedIpc(event) || !saveFolder) return { ok: false };
+    const failure = await shell.openPath(path.resolve(saveFolder));
+    return { ok: failure.length === 0, error: failure || undefined };
+  });
+  ipcMain.handle('companion:scan-now', (event) => trustedIpc(event) ? scanSaveNow() : null);
   ipcMain.handle('companion:get-status', (event) => trustedIpc(event) ? companionStatus : null);
   ipcMain.handle('diagnostics:export', (event) => exportDiagnostics(event));
   ipcMain.handle('updates:get-state', (event) => trustedIpc(event) ? updateState : null);

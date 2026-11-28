@@ -5,8 +5,8 @@
 !macro customWelcomePage
   ; Keep MUI's native controls readable and consistent with the light body on
   ; the install-mode and directory pages. The branded artwork stays dark.
-  !define MUI_BGCOLOR "F2EEEE"
-  !define MUI_TEXTCOLOR "211A1C"
+  !define MUI_BGCOLOR "F5EFE9"
+  !define MUI_TEXTCOLOR "2E2420"
   !define MUI_HEADERIMAGE
   !define MUI_HEADERIMAGE_RIGHT
   !define MUI_HEADERIMAGE_BITMAP "${PROJECT_DIR}\build\chronum-installer-header.bmp"

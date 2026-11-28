@@ -32,9 +32,8 @@ const DiscordGlyph = () => (
 );
 
 /**
- * Экран входа старого терминала: видео на фоне (URL — из реестра медиа в БД, а не из
- * локальной папки), Discord OAuth, выбор своего сервера или клана для вступления
- * Discord-сервера и гостевой просмотр.
+ * Экран входа: видео из реестра медиа остаётся фоном сцены; Discord OAuth, выбор
+ * Discord-сервера или клана и гостевой вход остаются в отдельной рабочей колонке.
  */
 export const LoginScreen: React.FC<{ onLoggedIn: (s: UserSession) => void }> = ({ onLoggedIn }) => {
   const t = useT();
@@ -101,18 +100,25 @@ export const LoginScreen: React.FC<{ onLoggedIn: (s: UserSession) => void }> = (
         <div className="auth-video-overlay" />
       </div>
 
-      <section className="auth-panel">
-        <div className="auth-header">
-          {/* eslint-disable-next-line @next/next/no-img-element -- local Chronomancer mascot */}
-          <img src="/chronomancer-mascot-medium.png" alt="" width={88} height={88} className="auth-logo chronomancer-mark" />
-          <h1 className="auth-title">Chronum</h1>
-          <p className="auth-subtitle">{t("login.tagline")}</p>
+      <div className="auth-atlas">
+        <div className="auth-atlas-art" aria-hidden="true">
+          <span className="auth-atlas-axis" />
+          <picture className="auth-atlas-figure">
+            <source media="(max-width: 560px)" srcSet="/chronomancer-icon.png" />
+            {/* eslint-disable-next-line @next/next/no-img-element -- local Chronum mascot */}
+            <img src="/chronomancer-mascot.png" alt="" width={1080} height={1536} />
+          </picture>
         </div>
 
-        {setupMode ? (
-          <ServerPicker setup={setup} busy={busy} onPick={(choice) => void run(() => authApi.completeSetup(choice))} onCancel={() => setSetupMode(false)} />
-        ) : (
-          <>
+        <section className="auth-panel">
+          <div className="auth-header">
+            <h1 className="auth-title">Chronum</h1>
+            <p className="auth-subtitle">{t("login.tagline")}</p>
+          </div>
+
+          {setupMode ? (
+            <ServerPicker setup={setup} busy={busy} onPick={(choice) => void run(() => authApi.completeSetup(choice))} onCancel={() => setSetupMode(false)} />
+          ) : (
             <div className="auth-form">
               <a href={authApi.discordLoginUrl()} data-guide="login-discord" className="btn btn-discord auth-submit" style={{ textDecoration: "none" }}>
                 <DiscordGlyph />
@@ -120,40 +126,38 @@ export const LoginScreen: React.FC<{ onLoggedIn: (s: UserSession) => void }> = (
               </a>
               <p data-guide="login-owner" className="auth-hint">{t("login.ownerHint")}</p>
             </div>
-          </>
-        )}
+          )}
 
-        {shownError && (
-          <div className="auth-error relative z-[1]" role="alert">
-            <span className="auth-error-mark">!</span>
-            <span>{shownError}</span>
-          </div>
-        )}
-
-        {!setupMode && (
-          <>
-            <div className="auth-or"><span>{t("login.or")}</span></div>
-            <div className="auth-form mt-0">
-              <button type="button" className="btn auth-submit mt-0" disabled={busy} data-guide="login-guest" onClick={() => void run(() => authApi.loginAsGuest())}>
-                <span className={busy ? "pulse" : ""}>{t("login.guest")}</span>
-              </button>
-              <p className="auth-hint">{t("login.guestHint")}</p>
+          {shownError && (
+            <div className="auth-error relative z-[1]" role="alert">
+              <span className="auth-error-mark">!</span>
+              <span>{shownError}</span>
             </div>
-          </>
-        )}
+          )}
 
-        <div data-guide="login-lang" className="auth-lang">
-          <LanguageSwitch compact />
-        </div>
+          {!setupMode && (
+            <>
+              <div className="auth-or"><span>{t("login.or")}</span></div>
+              <div className="auth-form mt-0">
+                <button type="button" className="btn auth-submit mt-0" disabled={busy} data-guide="login-guest" onClick={() => void run(() => authApi.loginAsGuest())}>
+                  <span className={busy ? "pulse" : ""}>{t("login.guest")}</span>
+                </button>
+                <p className="auth-hint">{t("login.guestHint")}</p>
+              </div>
+            </>
+          )}
 
-        {env.enableDevLogin && !setupMode && (
-          <>
+          <div data-guide="login-lang" className="auth-lang">
+            <LanguageSwitch compact />
+          </div>
+
+          {env.enableDevLogin && !setupMode ? (
             <button type="button" className="btn auth-submit" disabled={busy} onClick={() => void run(() => authApi.loginWithDevToken({ userId: "dev-admin", clanId: "SANDALIS", role: "owner", displayName: "DevAdmin" }))}>
               Dev token (не прод)
             </button>
-          </>
-        )}
-      </section>
+          ) : null}
+        </section>
+      </div>
       <CopyrightNotice className="auth-copyright" />
     </main>
   );

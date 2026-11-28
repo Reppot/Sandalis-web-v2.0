@@ -45,6 +45,7 @@ html[data-desktop-host="true"] .sidebar-head { display: none; }
 }
 @media (min-width: 768px) { .sidebar { display: flex; } }
 @media (min-width: 768px) and (max-width: 1100px) { .sidebar:not(.is-collapsed) { width: 232px; } }
+@media (min-width: 768px) and (max-width: 1100px) { .sidebar:not(.is-collapsed) .nav-item-badge { display: none; } }
 .sidebar.is-collapsed { width: var(--sidebar-w-collapsed); }
 
 .sidebar-head { display: flex; height: var(--topbar-h); flex-shrink: 0; align-items: center; padding: 0 0.85rem; }
@@ -53,7 +54,7 @@ html[data-desktop-host="true"] .sidebar-head { display: none; }
 .sidebar-logo { width: 34px; height: 34px; flex-shrink: 0; border-radius: 9px; object-fit: cover; box-shadow: 0 0 0 1px var(--nav-border); }
 .sidebar-logo.chronomancer-mark { width: 38px; height: 38px; border: 1px solid var(--accent-line); border-radius: 11px; background: #100c0d; object-position: center 13%; }
 .brand-wordmark { display: flex; flex-direction: column; gap: 5px; }
-.brand-wordmark .sidebar-brand-name { color: var(--fg); font: 500 15px/1 var(--font-heading); letter-spacing: -.035em; text-transform: none; }
+.brand-wordmark .sidebar-brand-name { color: var(--fg); font: 400 16px/1 var(--font-display); letter-spacing: .01em; text-transform: none; }
 .brand-wordmark .sidebar-brand-sub { color: var(--accent-fg); font: 600 9px/1 var(--font-mono); letter-spacing: .13em; text-transform: uppercase; }
 .sidebar-mark { display: grid; width: 34px; height: 34px; flex-shrink: 0; place-items: center; border-radius: 9px; background: var(--accent); color: var(--accent-ink); }
 .sidebar-brand-name { display: block; font-family: var(--font-brand); font-size: 0.95rem; letter-spacing: 0.14em; color: var(--nav-strong); }
@@ -201,7 +202,7 @@ html[data-desktop-host="true"] .sidebar-head { display: none; }
 .topbar-search { display: inline-flex; height: 1.85rem; flex-shrink: 0; align-items: center; gap: 0.45rem; border: 1px solid var(--border); border-radius: var(--radius-full); background: var(--surface); padding: 0 0.4rem 0 0.7rem; color: var(--fg-3); font-size: var(--text-xs); font-weight: 500; transition: border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
 .topbar-search:hover { border-color: var(--border-strong); color: var(--fg-2); }
 @media (max-width: 1279px) { .topbar-search-label, .topbar-search .palette-kbd { display: none; } .topbar-search { width: 1.85rem; justify-content: center; padding: 0; } }
-@media (max-width: 767px) { .topbar-search { display: none; } }
+@media (max-width: 767px) { .topbar-search { display: inline-flex; width: 2.75rem; height: 2.75rem; justify-content: center; padding: 0; } }
 .palette-kbd { display: inline-flex; height: 1.25rem; align-items: center; border-radius: 5px; background: var(--surface-2); padding: 0 0.35rem; color: var(--fg-3); font-family: var(--font-mono); font-size: 0.65rem; font-weight: 600; box-shadow: inset 0 -1px 0 var(--border-strong), 0 0 0 1px var(--border); }
 .palette-kbd + .palette-kbd { margin-left: 0.2rem; }
 .palette-layer { position: fixed; inset: 0; z-index: 96; display: flex; align-items: flex-start; justify-content: center; padding: 12vh 1rem 1rem; background: var(--scrim); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); animation: fadeIn var(--dur) var(--ease); }
@@ -228,4 +229,8 @@ html[data-desktop-host="true"] .sidebar-head { display: none; }
 .topbar-settings:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .topbar-mail-badge { position: absolute; top: -0.35rem; right: -0.45rem; min-width: 1.05rem; border-radius: 999px; background: var(--accent); padding: 0 0.25rem; color: #111; font-size: 0.62rem; font-weight: 700; line-height: 1.05rem; text-align: center; }
 .topbar-search + .topbar-mail + .topbar-status, .topbar-mail + .topbar-status { margin-left: 0; }
-@media (max-width: 767px) { .topbar-mail { margin-left: auto; } }
+@media (max-width: 767px) {
+  .topbar-mail { width: 2.75rem; height: 2.75rem; margin-left: 0; }
+  .topbar-settings { width: 2.75rem; height: 2.75rem; }
+  .topbar-search { margin-left: auto; }
+}

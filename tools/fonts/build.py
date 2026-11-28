@@ -64,6 +64,7 @@ def glyph_routes():
         "Œ": glyphs["O"] + offset(glyphs["E"], 6, 0),
         "œ": glyphs["o"] + offset(glyphs["e"], 5.65, 0),
         "ß": routes("1,0 1,8.4 2.6,10 4.95,10 6.1,8.85 6.1,7.7 3.45,5.5 3.45,4.7 5.7,3.9 6.55,3.05 6.55,1.2 5.35,0 3,0"),
+        "ẞ": routes("1,0 1,10 5.1,10 6.8,8.55 6.8,7.1 4.15,5.35 3.35,5.35 | 5.1,5.35 7,3.85 7,1.45 5.4,0 1,0"),
         "ĸ": glyphs["к"], "ſ": glyphs["f"], "ı": glyphs["i"][:1],
         "Ĳ": glyphs["I"] + offset(glyphs["J"], 5.3, 0),
         "ĳ": glyphs["i"] + offset(glyphs["j"], 2.2, 0),
@@ -99,9 +100,6 @@ def glyph_routes():
         character = chr(codepoint)
         if character in glyphs:
             continue
-        if character == "ẞ":
-            glyphs[character] = glyphs["ß"]
-            continue
         parts = normalize("NFD", character)
         if len(parts) != 2 or parts[0] not in glyphs or parts[1] not in ACCENTS:
             continue
@@ -114,9 +112,14 @@ def glyph_routes():
             body = body + offset(routes("0,0 -0.45,-1.5"), right + 1.3, 10)
         else:
             y = max(y for path in body for _, y, _ in path) + 1.25
-            if accent in "\u0327\u0328":
+            if accent == "\u0327":
                 y = 0
-            body = body + offset(routes(ACCENTS[accent]), x_center(body), y)
+            if accent == "\u0328":
+                y = 0
+                attach_x = {"A": 7, "a": 6.6, "E": 7, "e": 5.35}.get(base, x_center(body))
+            else:
+                attach_x = x_center(body)
+            body = body + offset(routes(ACCENTS[accent]), attach_x, y)
         glyphs[character] = body
     return glyphs
 

@@ -4,6 +4,8 @@ contextBridge.exposeInMainWorld('chronomancerDesktop', {
   getDefaultLocale: () => ipcRenderer.invoke('app:get-default-locale'),
   setLocale: (locale) => ipcRenderer.invoke('app:set-locale', locale),
   chooseSaveFile: () => ipcRenderer.invoke('companion:choose-save-file'),
+  openSaveFolder: () => ipcRenderer.invoke('companion:open-save-folder'),
+  scanNow: () => ipcRenderer.invoke('companion:scan-now'),
   getCompanionStatus: () => ipcRenderer.invoke('companion:get-status'),
   setContinuousScanning: (enabled) => ipcRenderer.invoke('companion:set-continuous-scanning', enabled),
   getCompanionProfile: () => ipcRenderer.invoke('companion:get-profile'),

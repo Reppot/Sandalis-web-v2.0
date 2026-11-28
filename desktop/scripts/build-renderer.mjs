@@ -37,4 +37,7 @@ await rm(dist, { recursive: true, force: true });
 await cp(exported, dist, { recursive: true });
 await copyFile(path.join(exported, 'desktop-section', 'index.html'), path.join(dist, 'section.html'));
 await mkdir(dist, { recursive: true });
+for (const asset of ['chronomancer-mascot.png', 'chronomancer-mascot-medium.png', 'chronomancer-icon.png']) {
+  await copyFile(path.join(frontend, 'public', asset), path.join(dist, asset));
+}
 console.log('Prepared static Next.js renderer: Chronum shell and section page');
