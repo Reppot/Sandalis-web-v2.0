@@ -419,6 +419,24 @@ function AsciiFlow({ active, scene }: { active: boolean; scene: 'companion' | 'l
   return <canvas ref={canvasRef} className="ascii-flow" data-scene={scene} aria-hidden="true" />;
 }
 
+function DesktopSectionFrame({ tab, title, active, locale, authQuery }: {
+  tab: Exclude<DesktopTab, 'companion' | 'links' | 'report'>;
+  title: string;
+  active: boolean;
+  locale: DesktopLocale;
+  authQuery: string;
+}) {
+  // Keep the initial handoff URL stable while the embedded page changes language itself.
+  const [initialLocale] = React.useState(locale);
+  const auth = tab === 'tools' && authQuery ? `&${authQuery}` : '';
+  return <iframe
+    className="desktop-section-frame"
+    title={title}
+    src={`app://sindaris/section.html?tab=${tab}&chronumLocale=${initialLocale}${auth}`}
+    style={{ display: active ? 'block' : 'none' }}
+  />;
+}
+
 export default function DesktopShell() {
   const { locale, t } = useDesktopLocale();
   const labels = Object.fromEntries(Object.entries(labelSource).map(([key, value]) => [key, t(value)])) as Record<DesktopTab, string>;
@@ -890,7 +908,7 @@ export default function DesktopShell() {
       {openTabs.map((tab) => {
         if (tab === 'links') return <div key={tab} className="native-page link-board-page" style={{ display: active === tab ? 'block' : 'none' }}><InternalLinkBoard onOpen={openSection} /></div>;
         if (tab === 'report') return <div key={tab} className="native-page" style={{ display: active === tab ? 'block' : 'none' }}><ScanReportPage report={lastReport} /></div>;
-        if (tab !== 'companion') return <iframe key={`${tab}-${reloadKey}`} className="desktop-section-frame" title={labels[tab]} src={`app://sindaris/section.html?tab=${tab}${tab === 'tools' && authQuery ? `&${authQuery}` : ''}`} style={{ display: active === tab ? 'block' : 'none' }} />;
+        if (tab !== 'companion') return <DesktopSectionFrame key={`${tab}-${reloadKey}`} tab={tab} title={labels[tab]} active={active === tab} locale={locale} authQuery={authQuery} />;
         return <div key={tab} className="companion-page" style={{ display: active === tab ? 'block' : 'none' }}>
         <div className={`companion-desktop${status.state === 'processing' ? ' is-scanning' : ''}`}>
           <aside className="guardian-rail" aria-label={t('Маскот локального сканера')}>

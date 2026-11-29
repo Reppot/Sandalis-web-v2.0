@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { EmptyState, Loading, Modal, UiGlyph, apiClient, assetUrl, cn, useI18n, type Locale, type UiIcon, Icon, PageHeader } from "@/shared";
+import { EmptyState, Loading, Modal, UiGlyph, apiClient, assetUrl, cn, useI18n, useT, type Locale, type MessageKey, type UiIcon, Icon, PageHeader } from "@/shared";
 
 type L = Partial<Record<Locale, string>>;
 
@@ -39,13 +39,17 @@ const guideSection = (key: string) => {
   if (["feedback", "mail", "support"].includes(key)) return "site";
   return "account";
 };
-const sectionLabel = (section: string, locale: Locale) => ({
-  basics: locale === "ru" ? "Основы" : "Basics",
-  tools: locale === "ru" ? "Инструменты" : "Tools",
-  clan: locale === "ru" ? "Работа клана" : "Clan workspace",
-  site: locale === "ru" ? "Связь и помощь" : "Help and contact",
-  account: locale === "ru" ? "Профиль и настройки" : "Profile and settings",
-}[section] ?? section);
+const GUIDE_SECTION_LABELS: Record<string, MessageKey> = {
+  basics: "guide.section.basics",
+  tools: "guide.section.tools",
+  clan: "guide.section.clan",
+  site: "guide.section.site",
+  account: "guide.section.account",
+};
+const sectionLabel = (section: string, t: (key: MessageKey) => string) => {
+  const key = GUIDE_SECTION_LABELS[section];
+  return key ? t(key) : section;
+};
 
 const GUIDE_ORDER = ["start", "layout", "tools", "orders", "pyramid", "planning", "codes", "calculators", "reports", "timers", "statistics", "operations", "training", "management", "feedback", "mail", "support", "cabinet"];
 const guideRank = (key: string) => {
@@ -166,7 +170,7 @@ export const GuideWorkspace: React.FC = () => {
               <label htmlFor="guide-mobile-jump" className="mb-1 block px-1 text-xs font-semibold text-fg-3">{t("guide.toc")}</label>
               <select id="guide-mobile-jump" className="field h-10 w-full" value={active ?? ""} onChange={(event) => go(event.currentTarget.value)}>
                 {guideGroups.map(([section, entries]) => (
-                  <optgroup key={section} label={sectionLabel(section, locale)}>
+                  <optgroup key={section} label={sectionLabel(section, t)}>
                     {entries.map((entry) => <option key={entry.key} value={entry.key}>{pick(entry.payload.title, locale)}</option>)}
                   </optgroup>
                 ))}
@@ -177,7 +181,7 @@ export const GuideWorkspace: React.FC = () => {
                 const section = guideSection(c.key);
                 const previousSection = i > 0 ? guideSection(chapters[i - 1].key) : null;
                 return <React.Fragment key={c.key}>
-                  {section !== previousSection ? <li className="guide-toc-section" aria-hidden="true">{sectionLabel(section, locale)}</li> : null}
+                  {section !== previousSection ? <li className="guide-toc-section" aria-hidden="true">{sectionLabel(section, t)}</li> : null}
                   <li className="shrink-0">
                     <button type="button" className={cn("guide-toc-item", c.key === active && "is-active")} onClick={() => go(c.key)} aria-current={c.key === active ? "page" : undefined}>
                       <span className="guide-toc-num">{String(i + 1).padStart(2, "0")}</span>
@@ -194,7 +198,7 @@ export const GuideWorkspace: React.FC = () => {
             <article className="flex min-w-0 flex-col gap-4">
               <header className="panel flex flex-wrap items-start justify-between gap-4 p-5">
                 <div className="min-w-0 flex-1">
-                  <div className="page-eyebrow">{t("guide.chapter", { n: index + 1, total: chapters.length })} · {sectionLabel(guideSection(active ?? ""), locale)}</div>
+                  <div className="page-eyebrow">{t("guide.chapter", { n: index + 1, total: chapters.length })} · {sectionLabel(guideSection(active ?? ""), t)}</div>
                   <h2 className="mt-1.5 flex items-center gap-2.5 text-[1.35rem] font-semibold tracking-[-0.02em]">
                     <UiGlyph icon={chapter.icon} size={24} /> {pick(chapter.title, locale)}
                   </h2>
@@ -202,14 +206,14 @@ export const GuideWorkspace: React.FC = () => {
                 </div>
                 {active && GUIDE_LINKS[active] && !chapter.steps ? (
                   <Link className="btn btn-primary shrink-0" href={GUIDE_LINKS[active]}>
-                    {locale === "ru" ? "Открыть раздел" : "Open section"}
+                    {t("guide.openSection")}
                   </Link>
                 ) : null}
               </header>
 
               {chapter.steps?.length ? (
-                <section className="panel p-5" aria-label={locale === "ru" ? "Как пользоваться планированием" : "How to use planning"}>
-                  <h3 className="text-base font-semibold">{locale === "ru" ? "Рабочий порядок" : "Workflow"}</h3>
+                <section className="panel p-5" aria-label={t("guide.planning.aria")}>
+                  <h3 className="text-base font-semibold">{t("guide.planning.workflow")}</h3>
                   <ol className="guide-steps mt-4">
                     {chapter.steps.map((step, i) => (
                       <li key={i}>
@@ -222,7 +226,7 @@ export const GuideWorkspace: React.FC = () => {
                     ))}
                   </ol>
                   <Link className="btn btn-primary btn-lg mt-5" href="/?tab=tools&tool=planning">
-                    <UiGlyph icon="map" size={16} />{locale === "ru" ? "Открыть планирование" : "Open planning"}
+                    <UiGlyph icon="map" size={16} />{t("guide.planning.open")}
                   </Link>
                 </section>
               ) : null}
@@ -279,6 +283,7 @@ const GuideFigure: React.FC<{
   onPrevious: () => void;
   onNext: () => void;
 }> = ({ shot, locale, onZoom, zoomLabel, shotIndex, shotCount, onPrevious, onNext }) => {
+  const t = useT();
   const notes = shot.notes[locale] ?? (locale === "ru" ? undefined : shot.notes.en) ?? shot.notes.ru ?? [];
   return (
     <figure className="panel p-4 md:p-5">
@@ -286,14 +291,14 @@ const GuideFigure: React.FC<{
         <span className="panel-title min-w-0 flex-1">{pick(shot.caption, locale)}</span>
         <div className="flex shrink-0 items-center gap-2">
           {shotCount > 1 ? (
-            <div className="guide-shot-pagination" role="group" aria-label={locale === "ru" ? "Кадры главы" : "Chapter screenshots"}>
-              <button type="button" className="btn h-8 min-h-0 px-2" onClick={onPrevious} disabled={shotIndex <= 0} data-guide-prev-shot aria-label={locale === "ru" ? "Предыдущий экран" : "Previous screen"}>
+            <div className="guide-shot-pagination" role="group" aria-label={t("guide.shot.chapterFrames")}>
+              <button type="button" className="btn h-8 min-h-0 px-2" onClick={onPrevious} disabled={shotIndex <= 0} data-guide-prev-shot aria-label={t("guide.shot.previous")}>
                 <Icon name="chevronLeft" size={14} />
               </button>
               <span className="guide-shot-count" data-guide-shot-index aria-live="polite">
-                {locale === "ru" ? "Экран" : "Screen"} {shotIndex + 1} / {shotCount}
+                {t("guide.shot.counter")} {shotIndex + 1} / {shotCount}
               </span>
-              <button type="button" className="btn h-8 min-h-0 px-2" onClick={onNext} disabled={shotIndex >= shotCount - 1} data-guide-next-shot aria-label={locale === "ru" ? "Следующий экран" : "Next screen"}>
+              <button type="button" className="btn h-8 min-h-0 px-2" onClick={onNext} disabled={shotIndex >= shotCount - 1} data-guide-next-shot aria-label={t("guide.shot.next")}>
                 <Icon name="chevronRight" size={14} />
               </button>
             </div>
@@ -304,8 +309,8 @@ const GuideFigure: React.FC<{
       <div className="guide-figure-layout">
         <ShotImage shot={shot} locale={locale} />
         {notes.length > 0 ? (
-          <aside className="guide-note-panel" aria-label={locale === "ru" ? "Пояснения к экрану" : "Screen notes"}>
-            <h3 className="guide-note-heading">{locale === "ru" ? "Что здесь можно сделать" : "What you can do here"}</h3>
+          <aside className="guide-note-panel" aria-label={t("guide.shot.notes")}>
+            <h3 className="guide-note-heading">{t("guide.shot.notesTitle")}</h3>
             <ul className="guide-notes">
               {notes.map((note, i) => <li className="guide-note" key={i}>{note}</li>)}
             </ul>
