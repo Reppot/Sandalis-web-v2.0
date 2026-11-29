@@ -91,6 +91,7 @@
     "afterPack": "./build/personal-after-pack.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/inter-tight": "^5.3.0",
     "electron-updater": "^6.8.11",
     "fs-extra": "^10.1.0"
   }
