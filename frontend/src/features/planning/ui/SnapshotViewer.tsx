@@ -151,7 +151,7 @@ export async function renderPng(snap: Snapshot, k: number, s: number, svg: SVGSV
   const at = (gx: number, gy: number) => [(gx - rect.x) * k, (gy - rect.y) * k] as const;
 
   for (const g of snap.regions) {
-    const img = await loadImage(assetUrl(`/api/v1/assets/maps/hex/${g.slug}.webp`) ?? "");
+    const img = await loadImage(assetUrl(`/api/v1/assets/maps/hex/2x/${g.slug}.webp`) ?? "");
     const [x, y] = at(hexLeft(g.col), hexTop(g.row));
     ctx.drawImage(img, x, y, HEX_W * k, HEX_H * k);
   }
