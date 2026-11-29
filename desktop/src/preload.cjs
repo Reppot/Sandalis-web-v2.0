@@ -17,7 +17,7 @@ contextBridge.exposeInMainWorld('chronomancerDesktop', {
   installUpdate: () => ipcRenderer.invoke('updates:install'),
   getDiscordSetup: () => ipcRenderer.invoke('companion:get-discord-setup'),
   completeDiscordSetup: (selection) => ipcRenderer.invoke('companion:complete-discord-setup', selection),
-  openDiscordLogin: () => ipcRenderer.invoke('companion:discord-login'),
+  openDiscordLogin: (options) => ipcRenderer.invoke('companion:discord-login', options),
   minimizeWindow: () => ipcRenderer.invoke('window:minimize'),
   toggleMaximizeWindow: () => ipcRenderer.invoke('window:toggle-maximize'),
   closeWindow: () => ipcRenderer.invoke('window:close'),

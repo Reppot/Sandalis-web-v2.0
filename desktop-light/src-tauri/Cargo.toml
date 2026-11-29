@@ -1,6 +1,6 @@
 [package]
 name = "chronum-light"
-version = "0.1.45"
+version = "0.1.46"
 description = "Chronum Light local Foxhole stockpile scanner"
 authors = ["Reppot"]
 edition = "2021"

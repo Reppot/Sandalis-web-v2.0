@@ -43,7 +43,7 @@ type DesktopApi = {
   installUpdate: () => Promise<boolean>;
   getDiscordSetup: () => Promise<DiscordSetup | null>;
   completeDiscordSetup: (selection: DiscordChoice) => Promise<{ ok: boolean; error?: string }>;
-  openDiscordLogin: () => Promise<boolean>;
+  openDiscordLogin: (options?: { selectServer?: boolean }) => Promise<boolean>;
   minimizeWindow: () => Promise<void>;
   toggleMaximizeWindow: () => Promise<boolean>;
   closeWindow: () => Promise<void>;
@@ -471,6 +471,7 @@ export default function DesktopShell() {
   const [serverSetupLoading, setServerSetupLoading] = React.useState(false);
   const [serverSetupBusy, setServerSetupBusy] = React.useState(false);
   const [serverSetupError, setServerSetupError] = React.useState('');
+  const [serverChangeError, setServerChangeError] = React.useState(false);
   const [problemPanelOpen, setProblemPanelOpen] = React.useState(false);
   const [diagnosticsExportStatus, setDiagnosticsExportStatus] = React.useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [updateState, setUpdateState] = React.useState<UpdateState>({ status: 'idle' });
@@ -550,6 +551,8 @@ export default function DesktopShell() {
         setFrameHistory({ canBack: Boolean(data.canBack), canForward: Boolean(data.canForward) });
       } else if (sourceFrame === frame && data?.type === 'chronomancer:history-fallback') {
         moveTabHistory(data.direction === 'forward' ? 1 : -1);
+      } else if (sourceFrame === frame && data?.type === 'chronomancer:discord-login') {
+        void getApi()?.openDiscordLogin();
       } else if (data?.type === 'chronomancer:open-local-report') {
         setOpenTabs((tabs) => tabs.includes('report') ? tabs : [...tabs, 'report']);
         navigateTab('report');
@@ -660,6 +663,12 @@ export default function DesktopShell() {
     if (!next) setServerSetupError('Список Discord-серверов не получен. Повторите вход через Discord.');
   }, []);
 
+  const startServerChange = async () => {
+    setServerChangeError(false);
+    const opened = await getApi()?.openDiscordLogin({ selectServer: true }).catch(() => false);
+    if (!opened) setServerChangeError(true);
+  };
+
   const chooseDiscordContext = async (choice: DiscordChoice) => {
     const api = getApi();
     if (!api) return;
@@ -670,6 +679,9 @@ export default function DesktopShell() {
     if (!result.ok) { setServerSetupError(result.error ?? 'Не удалось применить выбор.'); return; }
     setServerSetupOpen(false);
     setServerSetup(null);
+    // The OAuth callback can return before the user completes the server chooser.
+    // Refresh embedded site sections only after setup has issued the authenticated session.
+    setReloadKey((n) => n + 1);
     profileDataRef.current = null;
     setProfile(null);
     setProfileLoading(true);
@@ -704,6 +716,7 @@ export default function DesktopShell() {
     if (!api) return;
     return api.onAuthComplete((state) => {
       const choosingServer = state.setup === 'guild';
+      setServerChangeError(false);
       const next: DesktopTab = choosingServer ? 'companion' : openTabs.includes('tools') ? 'tools' : 'companion';
       setOpenTabs((tabs) => tabs.includes(next) ? tabs : [...tabs, next]);
       navigateTab(next);
@@ -1003,9 +1016,10 @@ export default function DesktopShell() {
                 </div>
                 {profile.clanId && <div className="server-context"><span className="server-context-icon">{profile.clanAvatarUrl ? <img src={profile.clanAvatarUrl} alt="" width={29} height={29} /> : profile.clanName.slice(0, 1).toUpperCase()}</span><div><strong>{profile.clanName || profile.clanId}</strong></div></div>}
                 <div className="profile-server-actions">
-                  <button className="profile-server-change" onClick={() => void loadServerSetup()}>{t('Сменить сервер')}</button>
-                  <span>{t('Выберите другой сервер, не выходя из аккаунта.')}</span>
+                  <button className="profile-server-change" onClick={() => void startServerChange()}>{t('Сменить сервер')}</button>
+                  <span>{t('Подтвердите вход через Discord, чтобы сменить сервер.')}</span>
                 </div>
+                {serverChangeError && <p className="server-setup-error" role="alert">{t('Не удалось открыть окно Discord. Повторите попытку.')}</p>}
               </> : profileLoading ? <div className="account-copy"><h2 id="account-title">{t('Проверяю аккаунт')}</h2><p>{profileSlow ? t('Жду ответа сайта. Это может занять около минуты.') : t('Сверяю текущий вход Chronum.')}</p></div>
                 : profileUnavailable ? <div className="account-copy"><h2 id="account-title">{t('Нет связи с сайтом')}</h2><p>{t('Статус входа пока не удалось проверить.')}</p><button className="profile-retry" onClick={() => refreshProfile(true)}>{t('Проверить снова')}</button></div>
                 : <>
