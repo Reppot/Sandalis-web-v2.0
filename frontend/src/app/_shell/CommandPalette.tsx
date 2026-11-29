@@ -25,6 +25,11 @@ const THEME_LABEL: Record<Theme, MessageKey> = {
   noir: "settings.themeNoir",
   soft: "settings.themeSoft",
   ascii: "settings.themeAscii",
+  "ascii-colonials": "settings.themeAsciiColonials",
+  "ascii-wardens": "settings.themeAsciiWardens",
+  "ascii-horror": "settings.themeAsciiHorror",
+  "ascii-zephyr": "settings.themeAsciiZephyr",
+  "ascii-pinky": "settings.themeAsciiPinky",
 };
 
 /** Ctrl+K / ⌘K: быстрый переход к любому разделу, модулю и смена темы. */

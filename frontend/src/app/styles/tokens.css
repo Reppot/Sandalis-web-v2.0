@@ -171,7 +171,7 @@ html:lang(zh) {
 }
 
 /* ASCII переносит бордовые поверхности и сигнальный красный desktop Chronomancer. */
-:is(html, .desktop-shell)[data-skin="ascii"] {
+:is(html, .desktop-shell)[data-skin^="ascii"] {
   --bg: #0b090a;
   --bg-elev: #171213;
   --surface: #211a1b;
@@ -205,6 +205,147 @@ html:lang(zh) {
   --nav-active-fg: #fff;
   --nav-active-icon: #ff8994;
   --focus-ring: 0 0 0 3px rgb(244 63 82 / 0.32);
+}
+
+/* ASCII themes share Chronum surfaces; each variant keeps its own readable field palette. */
+:is(html, .desktop-shell)[data-skin="ascii-colonials"] {
+  --bg: #0b100b;
+  --bg-elev: #11190f;
+  --surface: #182113;
+  --surface-2: #202b19;
+  --surface-3: #2e3c23;
+  --border: rgba(232, 245, 219, 0.16);
+  --border-strong: rgba(232, 245, 219, 0.28);
+  --fg: #f5f9f1;
+  --fg-2: #d8e2d0;
+  --fg-3: #b7c2ae;
+  --accent: #9fd452;
+  --accent-rgb: 159 212 82;
+  --accent-hover: #b0e36a;
+  --accent-ink: #151f0b;
+  --accent-fg: #c1e984;
+  --accent-soft: rgb(159 212 82 / 0.16);
+  --accent-line: rgb(184 226 106 / 0.5);
+  --nav-bg: #11190f;
+  --nav-border: rgba(232, 245, 219, 0.16);
+  --nav-fg: #d8e2d0;
+  --nav-fg-2: #b7c2ae;
+  --nav-active-bg: rgb(159 212 82 / 0.12);
+  --nav-active-fg: #f5f9f1;
+  --nav-active-icon: #c1e984;
+  --focus-ring: 0 0 0 3px rgb(159 212 82 / 0.34);
+}
+
+:is(html, .desktop-shell)[data-skin="ascii-wardens"] {
+  --bg: #080d13;
+  --bg-elev: #0d141e;
+  --surface: #141d29;
+  --surface-2: #1c2836;
+  --surface-3: #2a3a4b;
+  --border: rgba(224, 239, 255, 0.16);
+  --border-strong: rgba(224, 239, 255, 0.28);
+  --fg: #f4f8ff;
+  --fg-2: #d6e2f0;
+  --fg-3: #b5c6d9;
+  --accent: #75bbf1;
+  --accent-rgb: 117 187 241;
+  --accent-hover: #8bccff;
+  --accent-ink: #091522;
+  --accent-fg: #a2d8ff;
+  --accent-soft: rgb(117 187 241 / 0.17);
+  --accent-line: rgb(117 187 241 / 0.5);
+  --nav-bg: #0d141e;
+  --nav-border: rgba(224, 239, 255, 0.16);
+  --nav-fg: #d6e2f0;
+  --nav-fg-2: #b5c6d9;
+  --nav-active-bg: rgb(117 187 241 / 0.13);
+  --nav-active-fg: #f4f8ff;
+  --nav-active-icon: #a2d8ff;
+  --focus-ring: 0 0 0 3px rgb(117 187 241 / 0.36);
+}
+
+:is(html, .desktop-shell)[data-skin="ascii-horror"] {
+  --bg: #100b12;
+  --bg-elev: #171018;
+  --surface: #211723;
+  --surface-2: #2b1d2e;
+  --surface-3: #402b43;
+  --border: rgba(250, 225, 244, 0.16);
+  --border-strong: rgba(250, 225, 244, 0.28);
+  --fg: #fff5fb;
+  --fg-2: #e6d6e3;
+  --fg-3: #c7b2c5;
+  --accent: #f05b73;
+  --accent-rgb: 240 91 115;
+  --accent-hover: #ff7489;
+  --accent-ink: #260a12;
+  --accent-fg: #ff9baa;
+  --accent-soft: rgb(240 91 115 / 0.17);
+  --accent-line: rgb(255 116 137 / 0.52);
+  --nav-bg: #171018;
+  --nav-border: rgba(250, 225, 244, 0.16);
+  --nav-fg: #e6d6e3;
+  --nav-fg-2: #c7b2c5;
+  --nav-active-bg: rgb(240 91 115 / 0.14);
+  --nav-active-fg: #fff5fb;
+  --nav-active-icon: #ff9baa;
+  --focus-ring: 0 0 0 3px rgb(240 91 115 / 0.36);
+}
+
+:is(html, .desktop-shell)[data-skin="ascii-zephyr"] {
+  --bg: #081416;
+  --bg-elev: #0e1b1e;
+  --surface: #142629;
+  --surface-2: #1c3437;
+  --surface-3: #2b4b4e;
+  --border: rgba(222, 248, 245, 0.16);
+  --border-strong: rgba(222, 248, 245, 0.28);
+  --fg: #f1fbfa;
+  --fg-2: #d0e8e6;
+  --fg-3: #abc9c7;
+  --accent: #50d1c9;
+  --accent-rgb: 80 209 201;
+  --accent-hover: #70e1d9;
+  --accent-ink: #071b1a;
+  --accent-fg: #8cebe3;
+  --accent-soft: rgb(80 209 201 / 0.16);
+  --accent-line: rgb(80 209 201 / 0.5);
+  --nav-bg: #0e1b1e;
+  --nav-border: rgba(222, 248, 245, 0.16);
+  --nav-fg: #d0e8e6;
+  --nav-fg-2: #abc9c7;
+  --nav-active-bg: rgb(80 209 201 / 0.13);
+  --nav-active-fg: #f1fbfa;
+  --nav-active-icon: #8cebe3;
+  --focus-ring: 0 0 0 3px rgb(80 209 201 / 0.36);
+}
+
+:is(html, .desktop-shell)[data-skin="ascii-pinky"] {
+  --bg: #160d14;
+  --bg-elev: #1e121c;
+  --surface: #291a28;
+  --surface-2: #382338;
+  --surface-3: #50334c;
+  --border: rgba(255, 233, 246, 0.16);
+  --border-strong: rgba(255, 233, 246, 0.28);
+  --fg: #fff5fb;
+  --fg-2: #ead7e3;
+  --fg-3: #ccb1c2;
+  --accent: #f27db6;
+  --accent-rgb: 242 125 182;
+  --accent-hover: #ff97c8;
+  --accent-ink: #2b1020;
+  --accent-fg: #ffb2d6;
+  --accent-soft: rgb(242 125 182 / 0.16);
+  --accent-line: rgb(242 125 182 / 0.5);
+  --nav-bg: #1e121c;
+  --nav-border: rgba(255, 233, 246, 0.16);
+  --nav-fg: #ead7e3;
+  --nav-fg-2: #ccb1c2;
+  --nav-active-bg: rgb(242 125 182 / 0.13);
+  --nav-active-fg: #fff5fb;
+  --nav-active-icon: #ffb2d6;
+  --focus-ring: 0 0 0 3px rgb(242 125 182 / 0.36);
 }
 
 /* Лаймовая тема переключает только фирменный акцент, оставляя графитовую основу. */

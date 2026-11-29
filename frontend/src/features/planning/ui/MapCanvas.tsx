@@ -32,6 +32,19 @@ function frontlinePath(points: FrontlinePoint[]) {
   return path;
 }
 
+function regionHexPoints(region: Pick<MapRegion, "col" | "row">) {
+  const x = hexLeft(region.col);
+  const y = hexTop(region.row);
+  return [
+    [x + HEX_W * 0.25, y],
+    [x + HEX_W * 0.75, y],
+    [x + HEX_W, y + HEX_H * 0.5],
+    [x + HEX_W * 0.75, y + HEX_H],
+    [x + HEX_W * 0.25, y + HEX_H],
+    [x, y + HEX_H * 0.5],
+  ].map(([px, py]) => `${px},${py}`).join(" ");
+}
+
 interface View {
   scale: number;
   x: number;
@@ -544,22 +557,22 @@ export const MapCanvas: React.FC<{
           {visibleRegions.map((r) => (
             <Hex key={r.key} region={r} hidden={hidden} scale={scale} showItems={!resistance && selectedRegions.has(r.key)} selected={selectedRegions.has(r.key)} selecting={selectingRegions} onToggleRegion={onToggleRegion} />
           ))}
+          {resistance || selectingRegions ? <svg className="planning-hex-boundaries" style={{ left: mapBounds.minX, top: mapBounds.minY, width: mapBounds.w, height: mapBounds.h }} viewBox={`${mapBounds.minX} ${mapBounds.minY} ${mapBounds.w} ${mapBounds.h}`} aria-hidden="true">
+            {visibleRegions.map((region) => {
+              const selected = selectedRegions.has(region.key);
+              const points = regionHexPoints(region);
+              return (
+                <g key={region.key} data-hex-boundary={region.key}>
+                  <polygon points={points} fill={selected ? "rgb(255 255 255 / 0.07)" : "none"} stroke="#071017" strokeWidth={4} vectorEffect="non-scaling-stroke" />
+                  <polygon points={points} fill="none" stroke={selected ? "#fff" : "rgb(246 249 243 / 0.88)"} strokeWidth={selected ? 2 : 1.5} vectorEffect="non-scaling-stroke" />
+                </g>
+              );
+            })}
+          </svg> : null}
           {!resistance && frontlinePoints && frontlinePoints.length > 1 ? <svg className="planning-frontline" style={{ left: mapBounds.minX, top: mapBounds.minY, width: mapBounds.w, height: mapBounds.h }} viewBox={`${mapBounds.minX} ${mapBounds.minY} ${mapBounds.w} ${mapBounds.h}`} aria-label={t("planning.frontline")}>
             <defs>
               <clipPath id={frontlineClipId} clipPathUnits="userSpaceOnUse">
-                {visibleRegions.map((region) => {
-                  const x = hexLeft(region.col);
-                  const y = hexTop(region.row);
-                  const points = [
-                    [x + HEX_W * 0.25, y],
-                    [x + HEX_W * 0.75, y],
-                    [x + HEX_W, y + HEX_H * 0.5],
-                    [x + HEX_W * 0.75, y + HEX_H],
-                    [x + HEX_W * 0.25, y + HEX_H],
-                    [x, y + HEX_H * 0.5],
-                  ].map(([px, py]) => `${px},${py}`).join(" ");
-                  return <polygon key={region.key} data-frontline-clip-hex={region.key} points={points} />;
-                })}
+                {visibleRegions.map((region) => <polygon key={region.key} data-frontline-clip-hex={region.key} points={regionHexPoints(region)} />)}
               </clipPath>
             </defs>
             <g clipPath={`url(#${frontlineClipId})`}>
@@ -594,6 +607,7 @@ const Hex: React.FC<{ region: MapRegion; hidden: Set<MapKind>; scale: number; sh
   const t = useT();
   const items = showItems ? region.items.filter((it) => !hidden.has(it.kind)) : [];
   const labels = React.useMemo(() => visibleLabels(region.labels, scale), [region.labels, scale]);
+  const detailed = selected || scale * HEX_W >= 256;
   return (
     <div
       data-region={region.key}
@@ -611,7 +625,7 @@ const Hex: React.FC<{ region: MapRegion; hidden: Set<MapKind>; scale: number; sh
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- карта региона War API, WebP */}
       {/* на общем плане — копия 256 px (в памяти видеокарты в 16 раз меньше), ближе — полная */}
-      <img src={assetUrl(`/api/v1/assets/maps/hex/${selected ? "" : "sm/"}${region.slug}.webp`) ?? ""} alt={region.name} width={HEX_W} height={HEX_H} draggable={false} decoding="async" />
+      <img src={assetUrl(`/api/v1/assets/maps/hex/${detailed ? "" : "sm/"}${region.slug}.webp`) ?? ""} alt={region.name} width={HEX_W} height={HEX_H} draggable={false} decoding="async" loading="lazy" />
       {selecting ? <span className="planning-hex-select-label">{region.name}</span> : null}
       {scale > 0.3
         ? labels.map((l) => (

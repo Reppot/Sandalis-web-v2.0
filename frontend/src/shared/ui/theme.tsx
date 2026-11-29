@@ -8,10 +8,10 @@ import { STORAGE_KEYS } from "@/shared/lib/storage";
  * (dark / light), html[data-skin] — палитра поверх основы. Без сохранённого выбора
  * тема следует системной (светлая / тёмная).
  */
-export type Theme = "red" | "lime" | "dark" | "light" | "amber" | "contrast" | "noir" | "soft" | "ascii";
-export const THEMES: readonly Theme[] = ["red", "lime", "light", "amber", "contrast", "noir", "soft", "ascii"];
+export type Theme = "red" | "lime" | "dark" | "light" | "amber" | "contrast" | "noir" | "soft" | "ascii" | "ascii-colonials" | "ascii-wardens" | "ascii-horror" | "ascii-zephyr" | "ascii-pinky";
+export const THEMES: readonly Theme[] = ["red", "lime", "light", "amber", "contrast", "noir", "soft", "ascii", "ascii-colonials", "ascii-wardens", "ascii-horror", "ascii-zephyr", "ascii-pinky"];
 
-const BASE: Record<Theme, "dark" | "light"> = { red: "dark", lime: "dark", dark: "dark", light: "light", amber: "dark", contrast: "dark", noir: "light", soft: "light", ascii: "dark" };
+const BASE: Record<Theme, "dark" | "light"> = { red: "dark", lime: "dark", dark: "dark", light: "light", amber: "dark", contrast: "dark", noir: "light", soft: "light", ascii: "dark", "ascii-colonials": "dark", "ascii-wardens": "dark", "ascii-horror": "dark", "ascii-zephyr": "dark", "ascii-pinky": "dark" };
 
 function apply(theme: Theme): void {
   const root = document.documentElement;
@@ -84,12 +84,17 @@ export function useTheme(): ThemeContextValue {
 }
 
 /** Инлайн-скрипт: тема до первой отрисовки, без мерцания. */
-export const THEME_INIT_SCRIPT = `(function(){var d=document.documentElement;d.setAttribute("data-desktop-host",location.protocol==="app:"?"true":"false");try{var t=localStorage.getItem("${STORAGE_KEYS.theme}");if(localStorage.getItem("${STORAGE_KEYS.themeDefaultMigration}")!=="red-v1"){t="red";localStorage.setItem("${STORAGE_KEYS.theme}",t);localStorage.setItem("${STORAGE_KEYS.themeDefaultMigration}","red-v1")}if(t==="dark")t="red";var b={red:"dark",lime:"dark",light:"light",amber:"dark",contrast:"dark",noir:"light",soft:"light",ascii:"dark"};if(!b[t])t="red";d.setAttribute("data-theme",b[t]);if(t==="light")d.removeAttribute("data-skin");else d.setAttribute("data-skin",t)}catch(e){d.setAttribute("data-theme","dark");d.setAttribute("data-skin","red")}})();`;
+export const THEME_INIT_SCRIPT = `(function(){var d=document.documentElement;d.setAttribute("data-desktop-host",location.protocol==="app:"?"true":"false");try{var t=localStorage.getItem("${STORAGE_KEYS.theme}");if(localStorage.getItem("${STORAGE_KEYS.themeDefaultMigration}")!=="red-v1"){t="red";localStorage.setItem("${STORAGE_KEYS.theme}",t);localStorage.setItem("${STORAGE_KEYS.themeDefaultMigration}","red-v1")}if(t==="dark")t="red";var b={red:"dark",lime:"dark",light:"light",amber:"dark",contrast:"dark",noir:"light",soft:"light",ascii:"dark","ascii-colonials":"dark","ascii-wardens":"dark","ascii-horror":"dark","ascii-zephyr":"dark","ascii-pinky":"dark"};if(!b[t])t="red";d.setAttribute("data-theme",b[t]);if(t==="light")d.removeAttribute("data-skin");else d.setAttribute("data-skin",t)}catch(e){d.setAttribute("data-theme","dark");d.setAttribute("data-skin","red")}})();`;
 
 export const ThemeIcon: React.FC<{ theme: Theme; size?: number }> = ({ theme, size = 30 }) => {
   const common = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
   switch (theme) {
     case "ascii":
+    case "ascii-colonials":
+    case "ascii-wardens":
+    case "ascii-horror":
+    case "ascii-zephyr":
+    case "ascii-pinky":
       return (
         <svg {...common}>
           <text x="4" y="7" fill="currentColor" stroke="none" fontFamily="ui-monospace, monospace" fontSize="4.5" fontWeight="700">01 10</text>
