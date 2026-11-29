@@ -1815,6 +1815,21 @@ export const ru = {
   "cabinet.viaGuest": "Гостевой доступ",
   "lang.hintLocal": "Выбор сохраняется в этом браузере.",
   "login.err.generic": "Не получилось войти — попробуйте ещё раз",
+  "guide.section.basics": "Основы",
+  "guide.section.tools": "Инструменты",
+  "guide.section.clan": "Работа клана",
+  "guide.section.site": "Связь и помощь",
+  "guide.section.account": "Профиль и настройки",
+  "guide.openSection": "Открыть раздел",
+  "guide.planning.aria": "Как пользоваться планированием",
+  "guide.planning.workflow": "Порядок работы",
+  "guide.planning.open": "Открыть планирование",
+  "guide.shot.chapterFrames": "Кадры главы",
+  "guide.shot.previous": "Предыдущий экран",
+  "guide.shot.counter": "Экран",
+  "guide.shot.next": "Следующий экран",
+  "guide.shot.notes": "Пояснения к экрану",
+  "guide.shot.notesTitle": "Что здесь можно сделать",
 } as const;
 
 export type MessageKey = keyof typeof ru;

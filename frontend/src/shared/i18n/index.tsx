@@ -68,6 +68,15 @@ function storedLocale(): Locale | null {
   }
 }
 
+/** The desktop shell passes its chosen locale to the embedded website section. */
+function desktopSectionLocale(): Locale | null {
+  if (typeof window === "undefined") return null;
+  const path = window.location.pathname.toLowerCase();
+  if (path !== "/section.html" && !path.startsWith("/desktop-section")) return null;
+  const value = new URLSearchParams(window.location.search).get("chronumLocale");
+  return isLocale(value) ? value : null;
+}
+
 interface I18nContextValue {
   locale: Locale;
   t: Translate;
@@ -91,7 +100,16 @@ export const I18nProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
   const [locale, setLocaleState] = React.useState<Locale>("ru");
 
   React.useEffect(() => {
-    setLocaleState(storedLocale() ?? browserLocale());
+    setLocaleState(desktopSectionLocale() ?? storedLocale() ?? browserLocale());
+  }, []);
+
+  React.useEffect(() => {
+    const syncLocale = (event: StorageEvent) => {
+      if (event.key !== STORAGE_KEYS.locale) return;
+      setLocaleState(isLocale(event.newValue) ? event.newValue : browserLocale());
+    };
+    window.addEventListener("storage", syncLocale);
+    return () => window.removeEventListener("storage", syncLocale);
   }, []);
 
   React.useEffect(() => {
