@@ -90,6 +90,11 @@ export const authApi = {
     return this.getMe();
   },
 
+  /** One-time PKCE code used by the separate Chronum Light Windows client. */
+  async createDesktopLightHandoff(codeChallenge: string): Promise<{ code: string; expires_in: number }> {
+    return apiClient.post<{ code: string; expires_in: number }>("/api/v1/auth/desktop-light/handoff", { code_challenge: codeChallenge });
+  },
+
   async loginAsGuest(): Promise<UserSession> {
     await apiClient.post<TokenResponseDto>("/api/v1/auth/guest");
     return this.getMe();

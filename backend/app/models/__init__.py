@@ -17,6 +17,7 @@ from app.models.order import Order, OrderStatus
 from app.models.rbac import Clan, ClanApiToken, ClanMembership, User
 from app.models.recipe import ProductionRecipe
 from app.models.setup import DiscordSetup
+from app.models.desktop_handoff import DesktopAuthHandoff
 from app.models.report import OrderReport, OrderReportLine, ReportContribution, ReportContributionLine, ReportStatus
 from app.models.stockpile import Stockpile, StockpileItem
 from app.models.timer import Timer, TimerEvent
@@ -25,7 +26,7 @@ __all__ = [
     "Base", "ClanScopedMixin", "TimestampMixin", "UUIDPkMixin",
     "AppContent", "CatalogItem", "ClanPlan", "ClanCourse", "ClanMail", "ReportEvent",
     "GameAward", "AuditEntry", "PushSubscription", "ClanOperation", "Feedback", "Order", "OrderStatus",
-    "Clan", "ClanApiToken", "DiscordSetup", "ClanInviteCode", "ClanMembership", "ClanSettings", "User",
+    "Clan", "ClanApiToken", "DiscordSetup", "DesktopAuthHandoff", "ClanInviteCode", "ClanMembership", "ClanSettings", "User",
     "OrderReport", "OrderReportLine", "ReportContribution", "ReportContributionLine", "ProductionRecipe", "ReportStatus",
     "Stockpile", "StockpileItem", "Timer", "TimerEvent",
 ]

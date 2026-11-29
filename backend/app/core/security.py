@@ -26,6 +26,7 @@ class Principal(BaseModel):
     session_id: str | None = None
     # режим разработчика: владелец сайта вошёл в чужой клан с правами командира
     developer: bool = False
+    desktop_scan: bool = False
 
     def can(self, scope: str) -> bool:
         return has_scope(self.scopes, scope)
@@ -60,6 +61,7 @@ def issue_access_token(
     ttl_minutes: int | None = None,
     guest: bool = False,
     developer: bool = False,
+    desktop_scan: bool = False,
 ) -> str:
     now = datetime.now(UTC)
     payload: dict[str, Any] = {
@@ -82,6 +84,8 @@ def issue_access_token(
         payload["gst"] = True   # гостевой просмотр: без профиля и membership
     if developer:
         payload["dev"] = True   # режим разработчика (см. Principal.developer)
+    if desktop_scan:
+        payload["dsk"] = True   # ограниченная сессия Chronum Light: только импорт скана
     return jwt.encode(payload, settings.JWT_SECRET, algorithm=settings.JWT_ALG)
 
 
@@ -128,4 +132,5 @@ def decode_access_token(token: str) -> Principal:
         display_name=payload.get("name"),
         session_id=payload.get("jti"),
         developer=developer,
+        desktop_scan=bool(payload.get("dsk")),
     )
