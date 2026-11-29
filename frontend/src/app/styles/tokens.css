@@ -8,13 +8,13 @@
   --font-inter: "Inter Variable";
   --font-grotesk: "Inter Tight Variable";
   --font-jetbrains: "JetBrains Mono Variable";
-  /* Chronum Display — бренд и крупные заголовки; Inter остаётся шрифтом интерфейса. */
+  /* Chronum Display — бренд, заголовки, навигация и крупные значения; Inter — текст и плотные данные. */
   /* для китайского — системные CJK-шрифты: Inter не содержит иероглифов */
   --font-cjk: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Source Han Sans SC";
   --font-sans: var(--font-inter), "Segoe UI", system-ui, -apple-system, Roboto, Arial, var(--font-cjk), sans-serif;
   --font-display-stack: "Chronum Display", var(--font-cjk), var(--font-inter), "Segoe UI", system-ui, sans-serif;
   --font-display: var(--font-display-stack);
-  --font-heading: var(--font-grotesk), var(--font-inter), "Segoe UI", system-ui, var(--font-cjk), sans-serif;
+  --font-heading: var(--font-display-stack);
   --font-brand: var(--font-display-stack);
   --font-mono: var(--font-jetbrains), ui-monospace, "SFMono-Regular", Consolas, monospace;
 

@@ -12,7 +12,7 @@
 @theme inline {
   --font-sans: var(--font-inter), "Segoe UI", system-ui, sans-serif;
   --font-display: var(--font-display-stack);
-  --font-heading: var(--font-grotesk), var(--font-inter), "Segoe UI", system-ui, sans-serif;
+  --font-heading: var(--font-display-stack);
   --font-brand: var(--font-display-stack);
   --font-mono: var(--font-jetbrains), ui-monospace, Consolas, monospace;
 
