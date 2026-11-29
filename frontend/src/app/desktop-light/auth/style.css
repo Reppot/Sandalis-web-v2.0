@@ -8,7 +8,7 @@
 .light-auth-locale select{min-width:116px;border:1px solid var(--border-strong,rgba(255,238,240,.22));border-radius:10px;padding:8px 28px 8px 10px;background:var(--surface,#171213);color:var(--fg);font:400 12px/1.2 var(--font-display,"Segoe UI",sans-serif);letter-spacing:.02em;font-synthesis:none}
 .light-auth-card{width:min(100%,510px);padding:clamp(25px,5vw,42px);border:1px solid var(--border-strong,rgba(255,238,240,.22));border-radius:24px;background:linear-gradient(150deg,rgba(35,23,25,.96),rgba(20,15,16,.96));box-shadow:0 28px 100px rgba(0,0,0,.42)}
 .light-auth-kicker{margin:0 0 10px;color:var(--accent-fg,#ff8994);font:400 10px/1.4 var(--font-display,"Segoe UI",sans-serif);letter-spacing:.08em;font-synthesis:none}
-.light-auth-card h1{margin:0;font:400 clamp(32px,6vw,48px)/1.02 var(--font-display,"Segoe UI",sans-serif);letter-spacing:.01em;font-synthesis:none}
+.light-auth-card h1{margin:0;font:400 clamp(32px,6vw,48px)/1.02 var(--font-display-stack,var(--font-display,"Segoe UI",sans-serif));letter-spacing:.01em;font-synthesis:none}
 .light-auth-intro{margin:14px 0 0;color:var(--fg);font-size:16px;font-weight:600}
 .light-auth-detail{margin:7px 0 0;color:var(--fg-3,#beb1b4);font-size:13px;line-height:1.55}
 .light-auth-primary,.light-auth-secondary{display:flex;justify-content:center;align-items:center;min-height:46px;margin-top:22px;padding:0 18px;border-radius:12px;text-decoration:none;font-family:var(--font-display,"Segoe UI",sans-serif);font-weight:400;font-synthesis:none;font-size:14px;letter-spacing:.01em;transition:background .16s ease,border-color .16s ease,transform .16s ease}

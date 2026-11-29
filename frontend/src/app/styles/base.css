@@ -71,7 +71,7 @@
 @layer components {
 /* ─────────────────────────── ТИПОГРАФИКА ─────────────────────────── */
 .page-eyebrow { color: var(--accent-fg); font-family: var(--font-display); font-size: var(--text-sm); font-weight: 400; letter-spacing: 0.01em; }
-.page-title { font-family: var(--font-heading); font-size: var(--text-2xl); font-weight: 400; letter-spacing: 0.01em; line-height: 1.1; color: var(--fg); }
+.page-title { font-family: var(--font-display-stack); font-size: var(--text-2xl); font-weight: 400; font-synthesis: none; letter-spacing: 0.01em; line-height: 1.1; color: var(--fg); }
 .page-lead { max-width: 46rem; color: var(--fg-2); font-size: var(--text-md); line-height: 1.55; }
 .section-title { font-family: var(--font-heading); font-size: var(--text-lg); font-weight: 400; letter-spacing: 0.01em; color: var(--fg); }
 
@@ -90,7 +90,7 @@
 .page-header > * { position: relative; }
 .page-header-main { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.25rem; }
 .page-header-icon { display: grid; width: 3.25rem; height: 3.25rem; flex-shrink: 0; place-items: center; border-radius: 18px; background: var(--accent-soft); color: var(--accent-fg); }
-.page-header-title { margin-top: 0.2rem; font-family: var(--font-heading); font-size: clamp(1.35rem, 2.4vw, 1.75rem); font-weight: 400; letter-spacing: 0.01em; line-height: 1.15; color: var(--fg); }
+.page-header-title { margin-top: 0.2rem; font-family: var(--font-display-stack); font-size: clamp(1.35rem, 2.4vw, 1.75rem); font-weight: 400; font-synthesis: none; letter-spacing: 0.01em; line-height: 1.15; color: var(--fg); }
 .page-header-lead { max-width: 46rem; margin-top: 0.45rem; color: var(--fg-2); font-size: 0.95rem; line-height: 1.6; }
 .page-header-text { min-width: 0; flex: 1 1 24rem; }
 .page-header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }

@@ -4,10 +4,9 @@ import { AppProviders } from "@/app/providers";
 import { THEME_INIT_SCRIPT } from "@/shared";
 import { AsciiBackdrop } from "@/shared/ui/AsciiBackdrop";
 
-// Шрифты лежат в npm-пакетах и попадают в сборку: без запросов к Google Fonts при сборке на Render.
-// Chronum Display — бренд и крупные заголовки; Inter — интерфейс, JetBrains Mono — коды и значения.
+// Интерфейсные гарнитуры встраиваются в сайт: без внешних запросов к Google Fonts при сборке на Render.
+// Chronum Display применяется только к крупным заголовкам; семейство текста выбирается по языку.
 import "@fontsource-variable/inter";
-import "@fontsource-variable/inter-tight";
 import "@fontsource-variable/jetbrains-mono";
 
 // адрес сайта для canonical / sitemap / Open Graph (переопределяется SITE_URL при сборке)
