@@ -900,7 +900,7 @@ function openLogin(ses, { selectServer = false } = {}) {
     if (auth.isDestroyed() || auth.webContents.isDestroyed()) return;
     try {
       diagnostics?.info('auth.login.navigation.starting', { attempt: attempt + 1, maxAttempts: 4 });
-      await auth.loadURL(loginUrl);
+      await auth.loadURL(loginUrl.href);
     } catch (failure) {
       const aborted = /ERR_ABORTED|ERR_FAILED -3/i.test(`${failure?.code ?? ''} ${failure?.message ?? ''}`);
       if (aborted || auth.isDestroyed() || auth.webContents.isDestroyed()) return;
