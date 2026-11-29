@@ -8,6 +8,50 @@ test("tool inventory excludes the eraser and route planner", () => {
   assert.deepEqual(planning?.TOOL_IDS, ["select", "structure", "point", "order", "line", "freehand", "arrow", "ruler", "radius", "frame"]);
 });
 
+test("editing an object's style remembers it for the next object of that tool", () => {
+  assert.equal(typeof planning?.rememberShapeDefaults, "function", "shape edits should update reusable drawing defaults");
+  const defaults = { color: "#f5a524", width: 4, unit: "infantry", name: "", sweep: 360, radiusMeters: 500, structure: null, team: "wardens", order: null, point: "target", pointLabel: "", pointExpiryHours: 0, speedKmh: 30 };
+  const before = { id: "line-2", kind: "line", x: 0, y: 0, angle: 0, length: 100, width: 4, color: "#f5a524" };
+  const after = { ...before, color: "#a3e635" };
+
+  assert.equal(planning.rememberShapeDefaults(defaults, before, after).color, "#a3e635");
+});
+
+test("color edits are remembered for every color-based drawing tool", () => {
+  const defaults = { color: "#f5a524", width: 4, unit: "infantry", name: "", sweep: 360, radiusMeters: 500, structure: null, team: "wardens", order: null, point: "target", pointLabel: "", pointExpiryHours: 0, speedKmh: 30 };
+  const shapes = [
+    { kind: "line", color: "#f5a524" },
+    { kind: "freehand", color: "#f5a524" },
+    { kind: "ruler", color: "#f5a524" },
+    { kind: "radius", color: "#f5a524" },
+    { kind: "route", color: "#f5a524" },
+  ];
+  for (const [index, style] of shapes.entries()) {
+    const before = { id: `shape-${index}`, x: 0, y: 0, angle: 0, ...style };
+    const after = { ...before, color: "#38bdf8" };
+    assert.equal(planning.rememberShapeDefaults(defaults, before, after).color, "#38bdf8", `${style.kind} color should be reused`);
+  }
+});
+
+test("arrow edits remember its unit and width without replacing its semantic color", () => {
+  const defaults = { color: "#a3e635", width: 4, unit: "infantry", name: "", sweep: 360, radiusMeters: 500, structure: null, team: "wardens", order: null, point: "target", pointLabel: "", pointExpiryHours: 0, speedKmh: 30 };
+  const before = { id: "arrow-1", kind: "arrow", x: 0, y: 0, angle: 0, length: 100, width: 4, unit: "infantry", name: "", color: "#e5484d" };
+  const after = { ...before, width: 6, unit: "artillery", color: "#a855f7" };
+  const remembered = planning.rememberShapeDefaults(defaults, before, after);
+
+  assert.equal(remembered.unit, "artillery");
+  assert.equal(remembered.width, 6);
+  assert.equal(remembered.color, "#a3e635");
+});
+
+test("moving a colored shape does not change the next drawing color", () => {
+  const defaults = { color: "#f5a524", width: 4, unit: "infantry", name: "", sweep: 360, radiusMeters: 500, structure: null, team: "wardens", order: null, point: "target", pointLabel: "", pointExpiryHours: 0, speedKmh: 30 };
+  const before = { id: "line-1", kind: "line", x: 0, y: 0, angle: 0, length: 100, width: 4, color: "#a3e635" };
+  const moved = { ...before, x: 40 };
+
+  assert.equal(planning.rememberShapeDefaults(defaults, before, moved), defaults);
+});
+
 test("shortcut events normalize letters and modified undo keys", () => {
   assert.ok(planning, "tool interaction module must exist");
   assert.equal(planning?.shortcutFromEvent({ key: "b", ctrlKey: false, metaKey: false, altKey: false, shiftKey: false }), "B");

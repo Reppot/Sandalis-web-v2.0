@@ -624,8 +624,8 @@ const Hex: React.FC<{ region: MapRegion; hidden: Set<MapKind>; scale: number; sh
       }}
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- карта региона War API, WebP */}
-      {/* на общем плане — копия 256 px (в памяти видеокарты в 16 раз меньше), ближе — полная */}
-      <img src={assetUrl(`/api/v1/assets/maps/hex/${detailed ? "" : "sm/"}${region.slug}.webp`) ?? ""} alt={region.name} width={HEX_W} height={HEX_H} draggable={false} decoding="async" loading="lazy" />
+      {/* обзор — 256 px; выбранный гекс использует 2× копию официальной карты War API */}
+      <img src={assetUrl(`/api/v1/assets/maps/hex/${selected ? "2x/" : detailed ? "" : "sm/"}${region.slug}.webp`) ?? ""} alt={region.name} width={HEX_W} height={HEX_H} draggable={false} decoding="async" loading="lazy" />
       {selecting ? <span className="planning-hex-select-label">{region.name}</span> : null}
       {scale > 0.3
         ? labels.map((l) => (

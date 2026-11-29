@@ -1,6 +1,39 @@
 /** Pure interaction rules shared by the map UI and its focused Node tests. */
+import type { Defaults, Shape } from "./plan";
+
 export const TOOL_IDS = ["select", "structure", "point", "order", "line", "freehand", "arrow", "ruler", "radius", "frame"] as const;
 export type PlanningTool = (typeof TOOL_IDS)[number];
+
+/** Reuse changed drawing properties on the next object without learning from map movement. */
+export function rememberShapeDefaults(defaults: Defaults, before: Shape, after: Shape): Defaults {
+  if (before.kind !== after.kind) return defaults;
+  let next = defaults;
+  const set = <K extends keyof Defaults>(key: K, value: Defaults[K]) => {
+    if (next[key] !== value) next = { ...next, [key]: value };
+  };
+
+  if ("color" in before && "color" in after && after.kind !== "arrow" && before.color !== after.color) set("color", after.color);
+  if ("width" in before && "width" in after && before.width !== after.width) set("width", after.width);
+  if (before.kind === "arrow" && after.kind === "arrow") {
+    if (before.unit !== after.unit) set("unit", after.unit);
+    if (before.name !== after.name) set("name", after.name);
+  }
+  if (before.kind === "radius" && after.kind === "radius") {
+    if (before.radius !== after.radius) set("radiusMeters", after.radius);
+    if (before.sweep !== after.sweep) set("sweep", after.sweep);
+  }
+  if (before.kind === "route" && after.kind === "route" && before.speedKmh !== after.speedKmh) set("speedKmh", after.speedKmh);
+  if (before.kind === "structure" && after.kind === "structure") {
+    if (before.ref !== after.ref) set("structure", after.ref);
+    if (after.team && before.team !== after.team) set("team", after.team);
+  }
+  if (before.kind === "order" && after.kind === "order" && before.report !== after.report) set("order", after.report);
+  if (before.kind === "point" && after.kind === "point") {
+    if (before.point !== after.point) set("point", after.point);
+    if (before.label !== after.label) set("pointLabel", after.label);
+  }
+  return next;
+}
 
 export const SHORTCUT_ACTIONS = [
   "tool.select", "tool.structure", "tool.point", "tool.order", "tool.line", "tool.freehand", "tool.arrow", "tool.ruler", "tool.radius", "tool.frame",

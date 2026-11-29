@@ -3,7 +3,7 @@
 import * as React from "react";
 import { FILTER_ICON, MAP_KINDS, planningApi, regionsIn, type MapKind, type MapRegion, type WorldMap } from "@/features/planning/model/map";
 import { DEFAULTS, STRUCTURES_URL, loadDefaults, loadPlan, loadSnapshots, newId, parsePlanFile, saveDefaults, savePlan, saveSnapshots, type Defaults, type Rect, type Shape, type Snapshot, type StructureCatalog, type StructureDef, type Tool } from "@/features/planning/model/plan";
-import { DEFAULT_SHORTCUTS, PlanHistory, actionForShortcut, isTextEntryTarget, parseShortcutMap, type ShortcutAction, type ShortcutMap } from "@/features/planning/model/toolInteractions";
+import { DEFAULT_SHORTCUTS, PlanHistory, actionForShortcut, isTextEntryTarget, parseShortcutMap, rememberShapeDefaults, type ShortcutAction, type ShortcutMap } from "@/features/planning/model/toolInteractions";
 import { SnapshotViewer } from "@/features/planning/ui/SnapshotViewer";
 import { useClanPlan } from "@/features/planning/model/clanPlan";
 import { OperationDialog } from "@/features/operations/ui/OperationDialog";
@@ -268,7 +268,14 @@ export const PlanningWorkspace: React.FC = () => {
         // стрелки и линии после рисования сразу выбраны — угол и размер правятся в панели
         if (shape.kind !== "structure") setSelected(shape.id);
       },
-      onUpdate: (s: Shape) => commit((prev) => prev.map((x) => (x.id === s.id ? s : x))),
+      onUpdate: (s: Shape) => {
+        const before = plan.find((item) => item.id === s.id);
+        if (before) {
+          const nextDefaults = rememberShapeDefaults(defaults, before, s);
+          if (nextDefaults !== defaults) changeDefaults(nextDefaults);
+        }
+        commit((prev) => prev.map((x) => (x.id === s.id ? s : x)));
+      },
       onDelete: (id: string) => {
         commit((prev) => prev.filter((x) => x.id !== id));
         setSelected((cur) => (cur === id ? null : cur));
@@ -292,7 +299,7 @@ export const PlanningWorkspace: React.FC = () => {
         setViewing(snap);
       },
     }),
-    [tool, locked, plan, selected, defaults, structures, orders, commit, data, snapshots.length, changeSnapshots, session, t],
+    [tool, locked, plan, selected, defaults, structures, orders, commit, changeDefaults, data, snapshots.length, changeSnapshots, session, t],
   );
 
   // Горячие клавиши приложения не перехватывают ввод в полях и редакторах текста.

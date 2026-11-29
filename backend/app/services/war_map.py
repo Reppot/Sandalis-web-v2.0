@@ -9,8 +9,9 @@
 а снимок перепроверяется каждый час, чтобы не пропустить начало новой войны.
 
 Раскладка гексов: колонка x и полу-ряд y сетки «плоских» шестиугольников (как в игре и на
-foxholestats.com). Картинки регионов — Images/Maps из репозитория War API, сжатые в
-static/maps/hex/<slug>.webp.
+foxholestats.com). Картинки регионов — Images/Maps из репозитория War API (TGA 1024×888),
+масштабированные интерполяцией Lanczos в 2× WebP: static/maps/hex/2x/<slug>.webp. Детали
+и геометрия карты не дорисовываются. Для общего вида используются копии из static/maps/hex/sm/.
 """
 from __future__ import annotations
 
