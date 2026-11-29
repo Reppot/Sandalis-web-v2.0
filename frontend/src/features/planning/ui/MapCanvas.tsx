@@ -331,7 +331,7 @@ export const MapCanvas: React.FC<{
     return { x: (clientX - r.left - v.x) / v.scale, y: (clientY - r.top - v.y) / v.scale };
   };
 
-  const onPointerDown = (e: React.PointerEvent) => {
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     const target = e.target as Element;
     if (target.closest("button, input, select, textarea, a") || !viewRef.current) return;
     e.currentTarget.focus({ preventScroll: true });
