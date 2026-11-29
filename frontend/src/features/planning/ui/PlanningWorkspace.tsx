@@ -3,14 +3,15 @@
 import * as React from "react";
 import { FILTER_ICON, MAP_KINDS, planningApi, regionsIn, type MapKind, type MapRegion, type WorldMap } from "@/features/planning/model/map";
 import { DEFAULTS, STRUCTURES_URL, loadDefaults, loadPlan, loadSnapshots, newId, parsePlanFile, saveDefaults, savePlan, saveSnapshots, type Defaults, type Rect, type Shape, type Snapshot, type StructureCatalog, type StructureDef, type Tool } from "@/features/planning/model/plan";
+import { DEFAULT_SHORTCUTS, PlanHistory, actionForShortcut, isTextEntryTarget, parseShortcutMap, type ShortcutAction, type ShortcutMap } from "@/features/planning/model/toolInteractions";
 import { SnapshotViewer } from "@/features/planning/ui/SnapshotViewer";
 import { useClanPlan } from "@/features/planning/model/clanPlan";
 import { OperationDialog } from "@/features/operations/ui/OperationDialog";
 import { toOperationSnapshot } from "@/features/operations/model/operations";
 import { Scopes } from "@/entities/session";
-import { MapCanvas } from "@/features/planning/ui/MapCanvas";
+import { MapCanvas, type MapCanvasControls } from "@/features/planning/ui/MapCanvas";
 import { RegionSearch } from "@/features/planning/ui/RegionSearch";
-import { ToolsPanel } from "@/features/planning/ui/ToolsPanel";
+import { ShortcutSettingsDialog, ToolRail, ToolsPanel } from "@/features/planning/ui/ToolsPanel";
 import { useSession } from "@/features/cabinet";
 import { reportApi, type Report } from "@/entities/report";
 import { EmptyState, Icon, Loading, assetUrl, cn, errorText, formatDateTime, readStorage, useNotify, useT, writeStorage, type MessageKey } from "@/shared";
@@ -18,6 +19,7 @@ import { EmptyState, Icon, Loading, assetUrl, cn, errorText, formatDateTime, rea
 const FILTERS_KEY = "sindaris-planning-hidden";
 const SIDE_KEY = "sindaris-planning-side";
 const MODE_KEY = "sindaris-planning-mode";
+const SHORTCUTS_KEY = "sindaris-planning-shortcuts:v1";
 const FILTER_PRESETS: Record<string, MapKind[]> = {
   all: [...MAP_KINDS],
   bases: ["town_hall", "relic"],
@@ -29,9 +31,8 @@ type PlanMode = "mine" | "clan";
 /**
  * «Планирование»: карта текущей войны (гексы War API) с ключевыми постройками — ратуши,
  * реликвии, склады, порты, береговые орудия, аэродромы; каждый вид скрывается фильтром.
- * Справа по кнопке открывается панель инструментов: линии, линейка, стрелки войск, радиусы,
- * постройки меню строительства и ластик. План — свой (в этом браузере) или общий план клана,
- * который офицеры рисуют вместе (сервер, правки видны всем через несколько секунд).
+ * Слева на карте — панель инструментов с клавишами, справа — настройки, объекты и слои.
+ * План — свой (в этом браузере) или общий план клана, который офицеры редактируют вместе.
  * Между войнами (сопротивление) — только гексы и города и предупреждение.
  */
 export const PlanningWorkspace: React.FC = () => {
@@ -51,6 +52,12 @@ export const PlanningWorkspace: React.FC = () => {
   const [selectingRegions, setSelectingRegions] = React.useState(false);
   const [side, setSide] = React.useState(false);
   const [tool, setTool] = React.useState<Tool>("select");
+  const [cancelSignal, setCancelSignal] = React.useState(0);
+  const [shortcuts, setShortcuts] = React.useState<ShortcutMap>(DEFAULT_SHORTCUTS);
+  const [shortcutsOpen, setShortcutsOpen] = React.useState(false);
+  const mapControls = React.useRef<MapCanvasControls | null>(null);
+  const history = React.useRef(new PlanHistory<Shape[]>());
+  const planRef = React.useRef<Shape[]>([]);
   const [personalPlan, setPersonalPlan] = React.useState<{ scope: string; shapes: Shape[] }>({ scope: "", shapes: [] });
   const shapes = personalPlan.scope === storageScope ? personalPlan.shapes : [];
   const [selected, setSelected] = React.useState<string | null>(null);
@@ -87,8 +94,13 @@ export const PlanningWorkspace: React.FC = () => {
 
   React.useEffect(() => {
     setHidden(new Set(readStorage<MapKind[]>(FILTERS_KEY, []).filter((k) => MAP_KINDS.includes(k))));
-    setSide(readStorage<boolean>(SIDE_KEY, false));
+    setSide(readStorage<boolean>(SIDE_KEY, !window.matchMedia("(max-width: 1023px)").matches));
     setDefaults(loadDefaults());
+    setShortcuts(parseShortcutMap(readStorage<unknown>(SHORTCUTS_KEY, null)));
+  }, []);
+  const changeShortcuts = React.useCallback((next: ShortcutMap) => {
+    setShortcuts(next);
+    writeStorage(SHORTCUTS_KEY, next);
   }, []);
   React.useEffect(() => setPersonalPlan({ scope: storageScope, shapes: loadPlan(storageScope) }), [storageScope]);
   React.useEffect(() => {
@@ -166,17 +178,51 @@ export const PlanningWorkspace: React.FC = () => {
   // план клана без права правки — только смотреть
   const locked = (clanMode && !clan.canEdit) || (!clanMode && personalPlan.scope !== storageScope);
   const plan = clanMode ? clan.shapes : shapes;
-  const commit = React.useMemo(() => (clanMode ? (locked ? () => undefined : clan.commit) : commitMine), [clanMode, locked, clan.commit, commitMine]);
-  const switchMode = (next: PlanMode) => {
+  planRef.current = plan;
+  const commitRaw = React.useMemo(() => (clanMode ? (locked ? () => undefined : clan.commit) : commitMine), [clanMode, locked, clan.commit, commitMine]);
+  const commit = React.useCallback((fn: (prev: Shape[]) => Shape[]) => {
+    const before = planRef.current;
+    const after = fn(before);
+    if (JSON.stringify(before) === JSON.stringify(after)) return;
+    const beforeById = new Map(before.map((shape) => [shape.id, shape]));
+    const afterById = new Map(after.map((shape) => [shape.id, shape]));
+    const changedIds = [...new Set([...beforeById.keys(), ...afterById.keys()])].filter((id) => JSON.stringify(beforeById.get(id)) !== JSON.stringify(afterById.get(id)));
+    const group = before.length === after.length && changedIds.length === 1 ? `shape:${changedIds[0]}` : null;
+    history.current.record(before, after, group);
+    planRef.current = after;
+    commitRaw(fn);
+  }, [commitRaw]);
+  const applyHistory = React.useCallback((direction: "undo" | "redo") => {
+    if (locked) return;
+    const current = planRef.current;
+    const next = direction === "undo" ? history.current.undo(current) : history.current.redo(current);
+    if (!next) return;
+    planRef.current = next;
+    commitRaw(() => next);
+    setSelected((id) => id && next.some((shape) => shape.id === id) ? id : null);
+  }, [locked, commitRaw]);
+  const undo = React.useCallback(() => applyHistory("undo"), [applyHistory]);
+  const redo = React.useCallback(() => applyHistory("redo"), [applyHistory]);
+  const canUndo = history.current.canUndo && !locked;
+  const canRedo = history.current.canRedo && !locked;
+  React.useEffect(() => { history.current.clear(); }, [storageScope, clanMode]);
+  const switchMode = React.useCallback((next: PlanMode) => {
     setMode(next);
     writeStorage(MODE_KEY, next);
     setSelected(null);
     setTool("select");
-  };
-  const pickTool = (next: Tool) => {
+    history.current.clear();
+  }, []);
+  const pickTool = React.useCallback((next: Tool) => {
     setTool(next);
-    if (next !== "select") setSelected(null);
-  };
+    setSelected(null);
+    setSide(true);
+    writeStorage(SIDE_KEY, true);
+  }, []);
+  const changeDefaults = React.useCallback((d: Defaults) => {
+    setDefaults(d);
+    saveDefaults(d);
+  }, []);
   const exportPlan = () => {
     const content = JSON.stringify({ format: "sandalis-plan", version: 1, exportedAt: new Date().toISOString(), shapes: plan }, null, 2);
     const url = URL.createObjectURL(new Blob([content], { type: "application/json" }));
@@ -249,19 +295,57 @@ export const PlanningWorkspace: React.FC = () => {
     [tool, locked, plan, selected, defaults, structures, orders, commit, data, snapshots.length, changeSnapshots, session, t],
   );
 
-  // Delete — удалить выбранное, Esc — снять выбор и вернуться к курсору
+  // Горячие клавиши приложения не перехватывают ввод в полях и редакторах текста.
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.closest("button, input, textarea, select, a")) return;
-      if ((e.key === "Delete" || e.key === "Backspace") && selected) editor.onDelete(selected);
-      if (e.key === "Escape") {
+      if (shortcutsOpen) return;
+      if (viewing) {
+        if (e.key === "Escape") setViewing(null);
+        return;
+      }
+      if (moving) return;
+      if (e.defaultPrevented || isTextEntryTarget(e.target as HTMLElement | null)) return;
+      let action: ShortcutAction | null = actionForShortcut(e, shortcuts);
+      if (!action && e.key === "Backspace") action = "object.delete";
+      if (!action || action === "map.pan") return;
+
+      if (action.startsWith("tool.") && action !== "tool.cancel") {
+        const nextTool = action.slice(5) as Tool;
+        if (!locked || nextTool === "select") pickTool(nextTool);
+        e.preventDefault();
+      } else if (action === "tool.cancel") {
         setSelected(null);
         setTool("select");
+        setCancelSignal((value) => value + 1);
+        e.preventDefault();
+      } else if (action === "object.delete") {
+        if (selected && !locked) editor.onDelete(selected);
+        e.preventDefault();
+      } else if (action === "history.undo") {
+        undo();
+        e.preventDefault();
+      } else if (action === "history.redo") {
+        redo();
+        e.preventDefault();
+      } else if (action === "faction.wardens" || action === "faction.colonials") {
+        if (tool === "structure" && !locked) changeDefaults({ ...defaults, team: action === "faction.wardens" ? "wardens" : "colonials" });
+        e.preventDefault();
+      } else if (action === "map.zoomIn" || action === "map.zoomOut" || action === "map.fit") {
+        const controls = mapControls.current;
+        if (controls) {
+          if (action === "map.zoomIn") controls.zoomIn();
+          else if (action === "map.zoomOut") controls.zoomOut();
+          else controls.fit();
+          e.preventDefault();
+        }
+      } else if (action === "help.shortcuts") {
+        setShortcutsOpen(true);
+        e.preventDefault();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [selected, editor]);
+  }, [shortcuts, selected, locked, editor, tool, defaults, undo, redo, pickTool, changeDefaults, shortcutsOpen, viewing, moving]);
 
   const toggle = (kind: MapKind) =>
     setHidden((prev) => {
@@ -282,18 +366,11 @@ export const PlanningWorkspace: React.FC = () => {
     writeStorage(FILTERS_KEY, [...next]);
     setHidden(next);
   };
-  const toggleSide = () =>
+  const toggleSide = React.useCallback(() =>
     setSide((open) => {
       writeStorage(SIDE_KEY, !open);
-      // без панели рисовать нечем — возвращаемся к курсору
-      if (open) setTool("select");
       return !open;
-    });
-  const changeDefaults = (d: Defaults) => {
-    setDefaults(d);
-    saveDefaults(d);
-  };
-
+    }), []);
   const counts = React.useMemo(() => {
     const c = Object.fromEntries(MAP_KINDS.map((k) => [k, 0])) as Record<MapKind, number>;
     for (const r of data?.regions ?? []) for (const it of r.items) c[it.kind] += 1;
@@ -354,29 +431,104 @@ export const PlanningWorkspace: React.FC = () => {
       ) : null}
 
       <div className={cn("planning", side && "has-side")}>
-        <div data-guide="planning-map" className={cn("planning-map panel", selectingRegions && "is-selecting-regions")}>
+        <div data-guide="planning-map" className={cn("planning-map panel", side && "has-side", selectingRegions && "is-selecting-regions")}>
           {error ? (
             <EmptyState icon="map" title={t("planning.loadFailed")} hint={error} />
           ) : !data ? (
             <Loading label={t("planning.loading")} />
           ) : (
-            <MapCanvas data={data} hidden={hidden} editor={editor} selectedRegions={regionSelection} onToggleRegion={toggleRegion} selectingRegions={selectingRegions} focusRegion={focusRegion} frontlinePoints={showFrontline ? frontlinePoints : null} />
+            <MapCanvas data={data} hidden={hidden} editor={editor} selectedRegions={regionSelection} onToggleRegion={toggleRegion} selectingRegions={selectingRegions} focusRegion={focusRegion} frontlinePoints={showFrontline ? frontlinePoints : null} controlsRef={mapControls} sideOpen={side} cancelSignal={cancelSignal} shortcuts={shortcuts} readOnly={locked} />
           )}
 
-          {data && !resistance ? (
-            <div className="planning-overlay is-left">
-              <FilterPanel counts={counts} hidden={hidden} onToggle={toggle} onAll={setAll} onPreset={applyFilterPreset} collapseOnConfirm={!selectingRegions && regionSelection.size > 0} />
-            </div>
-          ) : null}
+          <div className="planning-overlay is-left">
+            <ToolRail tool={tool} onTool={pickTool} shortcuts={shortcuts} locked={locked} onOpenShortcuts={() => setShortcutsOpen(true)} />
+          </div>
           <div className="planning-overlay is-right">
             {!resistance ? <button data-guide="planning-frontline-toggle" type="button" className={cn("btn planning-side-btn", showFrontline && "is-active")} onClick={() => void toggleFrontline()} aria-pressed={showFrontline} disabled={frontlineLoading} title={t("planning.frontline")}>
               <Icon name="map" size={15} /><span>{frontlineLoading ? t("planning.frontlineLoading") : t("planning.frontlineToggle")}</span>
             </button> : null}
-            <button data-guide="planning-tools-toggle" type="button" className={cn("btn planning-side-btn", side && "is-active")} onClick={toggleSide} aria-expanded={side} aria-controls="planning-side">
+            <button data-guide="planning-tools-toggle" type="button" className={cn("btn planning-side-btn", side && "is-active")} onClick={toggleSide} aria-expanded={side} aria-controls={side ? "planning-side" : undefined}>
               <Icon name="grid" size={16} />
               <span className="max-sm:sr-only">{t("planning.tools")}</span>
             </button>
           </div>
+          {side ? (
+            <aside id="planning-side" data-guide="planning-tools-panel" className="planning-side panel" aria-label={t("planning.tools")}>
+              <div className="planning-side-head">
+                <h2 className="section-title">{t("planning.tools")}</h2>
+                <button type="button" className="icon-btn" onClick={toggleSide} aria-label={t("planning.toolsClose")} title={t("planning.toolsClose")}>
+                  <Icon name="close" size={16} />
+                </button>
+              </div>
+              {data && !resistance ? (
+                <section className="planning-layers">
+                  <FilterPanel counts={counts} hidden={hidden} onToggle={toggle} onAll={setAll} onPreset={applyFilterPreset} collapseOnConfirm={!selectingRegions && regionSelection.size > 0} />
+                </section>
+              ) : null}
+              {canClan ? (
+                <div className="mb-3 flex flex-col gap-2">
+                  <div className="segmented self-start" role="group" aria-label={t("planning.planMode")}>
+                    <button type="button" className={cn("segmented-item", !clanMode && "is-active")} onClick={() => switchMode("mine")}>{t("planning.myPlan")}</button>
+                    <button type="button" className={cn("segmented-item", clanMode && "is-active")} onClick={() => switchMode("clan")}>
+                      <Icon name="users" size={14} />
+                      {t("planning.clanPlan")}
+                    </button>
+                  </div>
+                  {clanMode ? (
+                    <p className="text-xs text-fg-3">
+                      {!clan.ready ? t("planning.loading")
+                        : clan.saving ? t("planning.clanSaving")
+                        : clan.updatedAt ? t("planning.clanUpdated", { name: clan.updatedBy || "—", at: formatDateTime(clan.updatedAt) })
+                        : t("planning.clanEmpty")}
+                      {locked ? ` · ${t("planning.clanReadOnly")}` : ""}
+                    </p>
+                  ) : null}
+                  {clanMode && clan.canEdit && shapes.length ? (
+                    <button type="button" className="btn h-8 min-h-0 self-start text-xs" onClick={() => {
+                      const have = new Set(clan.shapes.map((s) => s.id));
+                      commit((prev) => [...prev, ...shapes.filter((s) => !have.has(s.id))]);
+                      notify({ title: t("planning.clanPlan"), message: t("planning.clanCopied", { n: shapes.filter((s) => !have.has(s.id)).length }), tone: "success" });
+                    }}>
+                      <Icon name="upload" size={14} />
+                      {t("planning.copyMine", { n: shapes.length })}
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+              <ToolsPanel
+                locked={locked}
+                savedLabel={clanMode ? t("planning.savedClan") : t("planning.savedLocal")}
+                tool={tool}
+                defaults={defaults}
+                onDefaults={changeDefaults}
+                selected={selectedShape}
+                onUpdate={editor.onUpdate}
+                onDelete={editor.onDelete}
+                onClear={() => {
+                  commit(() => []);
+                  setSelected(null);
+                }}
+                count={plan.length}
+                catalog={catalog}
+                structures={structures}
+                orders={orders}
+                member={member}
+                snapshots={snapshots}
+                onOpenSnapshot={setViewing}
+                onRenameSnapshot={(id, name) => changeSnapshots((prev) => prev.map((x) => (x.id === id ? { ...x, name } : x)))}
+                onDeleteSnapshot={(id) => changeSnapshots((prev) => prev.filter((x) => x.id !== id))}
+                onMoveSnapshots={canMove ? () => setMoving(true) : undefined}
+                shortcuts={shortcuts}
+                onOpenShortcuts={() => setShortcutsOpen(true)}
+                canUndo={canUndo}
+                canRedo={canRedo}
+                onUndo={undo}
+                onRedo={redo}
+                onExportPlan={exportPlan}
+                onImportPlan={importPlan}
+              />
+            </aside>
+          ) : null}
           {data ? (
             <div className="planning-overlay is-bottom">
               <span>{detailsLoading ? t("planning.regionLoading") : t("planning.updated", { war: data.war_number ?? "—", at: formatDateTime(data.updated_at) })}</span>
@@ -386,74 +538,8 @@ export const PlanningWorkspace: React.FC = () => {
           ) : null}
         </div>
 
-        {side ? (
-          <aside id="planning-side" data-guide="planning-tools-panel" className="planning-side panel" aria-label={t("planning.tools")}>
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <h2 className="section-title">{t("planning.tools")}</h2>
-              <button type="button" className="icon-btn" onClick={toggleSide} aria-label={t("planning.toolsClose")} title={t("planning.toolsClose")}>
-                <Icon name="close" size={16} />
-              </button>
-            </div>
-            {canClan ? (
-              <div className="mb-3 flex flex-col gap-2">
-                <div className="segmented self-start" role="group" aria-label={t("planning.planMode")}>
-                  <button type="button" className={cn("segmented-item", !clanMode && "is-active")} onClick={() => switchMode("mine")}>{t("planning.myPlan")}</button>
-                  <button type="button" className={cn("segmented-item", clanMode && "is-active")} onClick={() => switchMode("clan")}>
-                    <Icon name="users" size={14} />
-                    {t("planning.clanPlan")}
-                  </button>
-                </div>
-                {clanMode ? (
-                  <p className="text-xs text-fg-3">
-                    {!clan.ready ? t("planning.loading")
-                      : clan.saving ? t("planning.clanSaving")
-                      : clan.updatedAt ? t("planning.clanUpdated", { name: clan.updatedBy || "—", at: formatDateTime(clan.updatedAt) })
-                      : t("planning.clanEmpty")}
-                    {locked ? ` · ${t("planning.clanReadOnly")}` : ""}
-                  </p>
-                ) : null}
-                {clanMode && clan.canEdit && shapes.length ? (
-                  <button type="button" className="btn h-8 min-h-0 self-start text-xs" onClick={() => {
-                    const have = new Set(clan.shapes.map((s) => s.id));
-                    commit((prev) => [...prev, ...shapes.filter((s) => !have.has(s.id))]);
-                    notify({ title: t("planning.clanPlan"), message: t("planning.clanCopied", { n: shapes.filter((s) => !have.has(s.id)).length }), tone: "success" });
-                  }}>
-                    <Icon name="upload" size={14} />
-                    {t("planning.copyMine", { n: shapes.length })}
-                  </button>
-                ) : null}
-              </div>
-            ) : null}
-            <ToolsPanel
-              locked={locked}
-              savedLabel={clanMode ? t("planning.savedClan") : t("planning.savedLocal")}
-              tool={tool}
-              onTool={pickTool}
-              defaults={defaults}
-              onDefaults={changeDefaults}
-              selected={selectedShape}
-              onUpdate={editor.onUpdate}
-              onDelete={editor.onDelete}
-              onClear={() => {
-                commit(() => []);
-                setSelected(null);
-              }}
-              count={plan.length}
-              catalog={catalog}
-              structures={structures}
-              orders={orders}
-              member={member}
-              snapshots={snapshots}
-              onOpenSnapshot={setViewing}
-              onRenameSnapshot={(id, name) => changeSnapshots((prev) => prev.map((x) => (x.id === id ? { ...x, name } : x)))}
-              onDeleteSnapshot={(id) => changeSnapshots((prev) => prev.filter((x) => x.id !== id))}
-              onMoveSnapshots={canMove ? () => setMoving(true) : undefined}
-              onExportPlan={exportPlan}
-              onImportPlan={importPlan}
-            />
-          </aside>
-        ) : null}
       </div>
+      <ShortcutSettingsDialog open={shortcutsOpen} shortcuts={shortcuts} onChange={changeShortcuts} onClose={() => setShortcutsOpen(false)} />
       <SnapshotViewer
         snapshot={viewing}
         onClose={() => setViewing(null)}

@@ -2,24 +2,73 @@
 
 import * as React from "react";
 import { COLORS, FACTIONS, FACTION_COLOR, POINT_COLOR, POINT_ICON, POINT_KINDS, RADIUS_PRESETS, UNITS, UNIT_COLOR, fmtMeters, normAngle, pathLength, routeEtaMinutes, structureIcon, type Defaults, type Faction, type PointKind, type Shape, type Snapshot, type StructureCatalog, type StructureDef, type Tool, type Unit } from "@/features/planning/model/plan";
+import { DEFAULT_SHORTCUTS, SHORTCUT_ACTIONS, TOOL_IDS, bindShortcut, shortcutFromEvent, type ShortcutAction, type ShortcutMap } from "@/features/planning/model/toolInteractions";
 import { REPORT_STATUS_LABEL, type Report } from "@/entities/report";
 import { Icon, assetUrl, cn, formatDateTime, useConfirm, useT, type IconName, type MessageKey } from "@/shared";
 
-const TOOL_ICON: Record<Tool, IconName> = { select: "cursor", line: "line", freehand: "line", ruler: "ruler", arrow: "arrow", radius: "radius", structure: "building", order: "paste", point: "flag", frame: "crop", eraser: "eraser" };
-const TOOL_GROUPS = {
-  draw: ["line", "freehand", "ruler", "arrow", "radius"],
-  place: ["structure", "order", "point"],
-  edit: ["select", "frame", "eraser"],
-} as const;
-type ToolGroup = keyof typeof TOOL_GROUPS;
+const TOOL_ICON: Record<Tool, IconName> = { select: "cursor", line: "line", freehand: "edit", ruler: "ruler", arrow: "arrow", radius: "radius", structure: "building", order: "paste", point: "flag", frame: "crop" };
+const SHORTCUT_LABEL_KEYS: Record<ShortcutAction, MessageKey> = {
+  "tool.select": "planning.tool.select",
+  "tool.structure": "planning.tool.structure",
+  "tool.point": "planning.tool.point",
+  "tool.order": "planning.tool.order",
+  "tool.line": "planning.tool.line",
+  "tool.freehand": "planning.tool.freehand",
+  "tool.arrow": "planning.tool.arrow",
+  "tool.ruler": "planning.tool.ruler",
+  "tool.radius": "planning.tool.radius",
+  "tool.frame": "planning.tool.frame",
+  "faction.wardens": "planning.shortcut.factionWardens",
+  "faction.colonials": "planning.shortcut.factionColonials",
+  "object.delete": "planning.shortcut.delete",
+  "history.undo": "planning.shortcut.undo",
+  "history.redo": "planning.shortcut.redo",
+  "map.zoomIn": "planning.shortcut.zoomIn",
+  "map.zoomOut": "planning.shortcut.zoomOut",
+  "map.fit": "planning.shortcut.fit",
+  "help.shortcuts": "planning.shortcut.help",
+  "map.pan": "planning.shortcut.pan",
+  "tool.cancel": "planning.shortcut.cancel",
+};
+
+export const ToolRail: React.FC<{
+  tool: Tool;
+  onTool: (tool: Tool) => void;
+  shortcuts: ShortcutMap;
+  locked?: boolean;
+  onOpenShortcuts: () => void;
+}> = ({ tool, onTool, shortcuts, locked, onOpenShortcuts }) => {
+  const t = useT();
+  return (
+    <div className="planning-tool-rail" role="group" aria-label={t("planning.tools")}>
+      <span className="planning-tool-rail-title">{t("planning.tools")}</span>
+      {TOOL_IDS.map((id) => {
+        const action = `tool.${id}` as ShortcutAction;
+        const label = t(`planning.tool.${id}` as MessageKey);
+        const hint = t(`planning.tool.${id}Hint` as MessageKey);
+        return (
+          <button key={id} data-guide={`planning-tool-${id}`} type="button" className={cn("planning-tool-rail-button", tool === id && "is-active")} onClick={() => onTool(id)} aria-pressed={tool === id} aria-label={`${label} (${shortcuts[action]})`} title={`${label} · ${shortcuts[action]} — ${hint}`} disabled={Boolean(locked && id !== "select")}>
+            <Icon name={TOOL_ICON[id]} size={17} />
+            <span className="planning-tool-rail-label">{label}</span>
+            <kbd className="planning-keycap">{shortcuts[action]}</kbd>
+          </button>
+        );
+      })}
+      <button type="button" className="planning-tool-rail-button planning-tool-rail-help" onClick={onOpenShortcuts} aria-label={t("planning.shortcut.title")} title={`${t("planning.shortcut.title")} · ${shortcuts["help.shortcuts"]}`}>
+        <Icon name="settings" size={16} />
+        <span className="planning-tool-rail-label">{t("planning.shortcut.configure")}</span>
+        <kbd className="planning-keycap">{shortcuts["help.shortcuts"]}</kbd>
+      </button>
+    </div>
+  );
+};
 
 /**
- * Правая панель «Планирования»: инструменты, настройки новых объектов, свойства выбранного
- * объекта (угол, размер, род войск, название) и каталог построек меню строительства.
+ * Правая панель «Планирования»: настройки выбранного инструмента или объекта, слои карты,
+ * снимки операций и перенос плана. Выбор инструмента находится в ToolRail.
  */
 export const ToolsPanel: React.FC<{
   tool: Tool;
-  onTool: (tool: Tool) => void;
   defaults: Defaults;
   onDefaults: (d: Defaults) => void;
   selected: Shape | null;
@@ -40,21 +89,21 @@ export const ToolsPanel: React.FC<{
   onMoveSnapshots?: () => void;
   /** План клана без права правки: инструменты скрыты. */
   locked?: boolean;
+  shortcuts: ShortcutMap;
+  onOpenShortcuts: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
+  onUndo: () => void;
+  onRedo: () => void;
   /** Подпись «где хранится план». */
   savedLabel?: string;
   onExportPlan: () => void;
   onImportPlan: (file: File) => void;
-}> = ({ tool, onTool, defaults, onDefaults, selected, onUpdate, onDelete, onClear, count, catalog, structures, orders, member, snapshots, onOpenSnapshot, onRenameSnapshot, onDeleteSnapshot, onMoveSnapshots, locked, savedLabel, onExportPlan, onImportPlan }) => {
+}> = ({ tool, defaults, onDefaults, selected, onUpdate, onDelete, onClear, count, catalog, structures, orders, member, snapshots, onOpenSnapshot, onRenameSnapshot, onDeleteSnapshot, onMoveSnapshots, locked, savedLabel, shortcuts, onOpenShortcuts, canUndo, canRedo, onUndo, onRedo, onExportPlan, onImportPlan }) => {
   const t = useT();
   const [armed, confirm] = useConfirm();
   const importInput = React.useRef<HTMLInputElement>(null);
-  const [toolGroup, setToolGroup] = React.useState<ToolGroup>("edit");
   const set = <K extends keyof Defaults>(key: K, value: Defaults[K]) => onDefaults({ ...defaults, [key]: value });
-  const pickTool = (next: Tool) => {
-    const group = (Object.keys(TOOL_GROUPS) as ToolGroup[]).find((key) => (TOOL_GROUPS[key] as readonly Tool[]).includes(next));
-    if (group) setToolGroup(group);
-    onTool(next);
-  };
   const drawing = tool === "line" || tool === "freehand" || tool === "arrow" || tool === "radius" || tool === "ruler";
 
   if (locked) {
@@ -67,26 +116,16 @@ export const ToolsPanel: React.FC<{
   }
   return (
     <div className="flex flex-col gap-4">
-      <div className="planning-tool-groups">
-        <div data-guide="planning-tool-tabs" className="planning-tool-tabs" role="tablist" aria-label={t("planning.tools")}>
-          {(Object.keys(TOOL_GROUPS) as ToolGroup[]).map((group) => (
-            <button key={group} type="button" role="tab" aria-selected={toolGroup === group} className={cn("planning-tool-tab", toolGroup === group && "is-active")} onClick={() => setToolGroup(group)}>
-              {t(`planning.toolGroup.${group}` as MessageKey)}
-            </button>
-          ))}
+      <div className="planning-tool-context">
+        <div className="flex min-w-0 items-center gap-2">
+          <Icon name={TOOL_ICON[tool]} size={16} />
+          <span className="truncate font-semibold text-fg">{t(`planning.tool.${tool}` as MessageKey)}</span>
+          <kbd className="planning-keycap ml-auto">{shortcuts[`tool.${tool}` as ShortcutAction]}</kbd>
         </div>
-        <div data-guide="planning-tool-list" className="planning-tools" role="toolbar" aria-label={t("planning.toolGroup." + toolGroup as MessageKey)}>
-        {TOOL_GROUPS[toolGroup].map((id) => (
-          <button key={id} data-guide={`planning-tool-${id}`} type="button" className={cn("planning-tool", tool === id && "is-active")} onClick={() => pickTool(id)} aria-pressed={tool === id} title={t(`planning.tool.${id}Hint` as MessageKey)}>
-            <Icon name={TOOL_ICON[id]} size={18} />
-            <span>{t(`planning.tool.${id}` as MessageKey)}</span>
-          </button>
-        ))}
-        </div>
+        <p className="mt-1 text-xs text-fg-3">{t(`planning.tool.${tool}Hint` as MessageKey)}</p>
       </div>
-      <p className="text-xs text-fg-3">{t(`planning.tool.${tool}Hint` as MessageKey)}</p>
 
-      {selected && tool === "select" ? (
+      {selected ? (
         <Properties shape={selected} onUpdate={onUpdate} onDelete={onDelete} structures={structures} orders={orders ?? []} />
       ) : drawing ? (
         <section className="planning-props">
@@ -109,7 +148,7 @@ export const ToolsPanel: React.FC<{
 
       {tool === "structure" && !selected ? (
         <>
-          <FactionPicker value={defaults.team} onChange={(team) => set("team", team)} />
+          <FactionPicker value={defaults.team} onChange={(team) => set("team", team)} wardensShortcut={shortcuts["faction.wardens"]} colonialsShortcut={shortcuts["faction.colonials"]} />
           <StructurePicker catalog={catalog} value={defaults.structure} onChange={(id) => set("structure", id)} />
         </>
       ) : null}
@@ -126,6 +165,18 @@ export const ToolsPanel: React.FC<{
       {tool === "frame" || snapshots.length ? <SnapshotList list={snapshots} onOpen={onOpenSnapshot} onRename={onRenameSnapshot} onDelete={onDeleteSnapshot} onMove={onMoveSnapshots} /> : null}
       {tool === "order" && !selected ? <OrderPicker orders={orders} member={member} value={defaults.order} onChange={(id) => set("order", id)} /> : null}
 
+      <div className="planning-history-actions">
+        <button type="button" className="btn h-8 min-h-0 text-xs" onClick={onUndo} disabled={!canUndo} title={`${t("planning.undo")} · ${shortcuts["history.undo"]}`}>
+          <Icon name="history" size={14} />{t("planning.undo")}<kbd className="planning-keycap">{shortcuts["history.undo"]}</kbd>
+        </button>
+        <button type="button" className="btn h-8 min-h-0 text-xs" onClick={onRedo} disabled={!canRedo} title={`${t("planning.redo")} · ${shortcuts["history.redo"]}`}>
+          <Icon name="refresh" size={14} />{t("planning.redo")}<kbd className="planning-keycap">{shortcuts["history.redo"]}</kbd>
+        </button>
+      </div>
+      {selected ? <p className="text-xs text-fg-3">{shortcuts["object.delete"] === "Backspace" ? t("planning.shortcut.deleteHintBackspace") : t("planning.shortcut.deleteHint", { key: shortcuts["object.delete"] })}</p> : null}
+      <button type="button" className="btn h-8 min-h-0 self-start text-xs" onClick={onOpenShortcuts} title={`${t("planning.shortcut.title")} · ${shortcuts["help.shortcuts"]}`}>
+        <Icon name="settings" size={14} />{t("planning.shortcut.configure")}<kbd className="planning-keycap">{shortcuts["help.shortcuts"]}</kbd>
+      </button>
       <div className="mt-auto flex items-center justify-between gap-2 border-t border-[var(--border)] pt-3 text-xs text-fg-3">
         <span>{t("planning.objects", { n: count })} · {savedLabel ?? t("planning.savedLocal")}</span>
         <button type="button" className={cn("btn h-8 min-h-0 px-2.5 text-xs", armed === "clear" && "text-danger")} disabled={!count} onClick={() => confirm("clear", onClear)}>
@@ -147,6 +198,96 @@ export const ToolsPanel: React.FC<{
         }} />
       </div>
       <p className="text-xs text-fg-3">{t("planning.planPortabilityHint")}</p>
+    </div>
+  );
+};
+
+export const ShortcutSettingsDialog: React.FC<{
+  open: boolean;
+  shortcuts: ShortcutMap;
+  onChange: (shortcuts: ShortcutMap) => void;
+  onClose: () => void;
+}> = ({ open, shortcuts, onChange, onClose }) => {
+  const t = useT();
+  const dialog = React.useRef<HTMLDivElement>(null);
+  const restoreFocus = React.useRef<HTMLElement | null>(null);
+  const [recording, setRecording] = React.useState<ShortcutAction | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    if (open) {
+      restoreFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setRecording(null);
+      setError(null);
+      dialog.current?.focus();
+    } else {
+      restoreFocus.current?.focus();
+      restoreFocus.current = null;
+    }
+  }, [open]);
+  if (!open) return null;
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Tab") {
+      const focusable = [...(dialog.current?.querySelectorAll<HTMLElement>("button:not(:disabled), input:not(:disabled), [href], [tabindex]:not([tabindex='-1'])") ?? [])];
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog.current)) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first?.focus();
+      }
+      return;
+    }
+    if (!recording) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onClose();
+      }
+      return;
+    }
+    const shortcut = shortcutFromEvent(event.nativeEvent);
+    if (!shortcut) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const result = bindShortcut(shortcuts, recording, shortcut);
+    if (result.ok) {
+      onChange(result.shortcuts);
+      setRecording(null);
+      setError(null);
+    } else {
+      setError(result.conflict ? t("planning.shortcut.conflict") : t("planning.shortcut.invalid"));
+    }
+  };
+
+  return (
+    <div className="planning-shortcuts-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <div ref={dialog} className="planning-shortcuts-dialog panel" role="dialog" aria-modal="true" aria-labelledby="planning-shortcuts-title" aria-describedby="planning-shortcuts-description" tabIndex={-1} onKeyDown={handleKeyDown}>
+        <div className="planning-shortcuts-head">
+          <div>
+            <h2 id="planning-shortcuts-title" className="section-title">{t("planning.shortcut.title")}</h2>
+            <p id="planning-shortcuts-description" className="mt-1 text-xs text-fg-3">{t("planning.shortcut.description")}</p>
+          </div>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label={t("common.close")} title={t("common.close")}><Icon name="close" size={16} /></button>
+        </div>
+        <div className="planning-shortcut-list">
+          {SHORTCUT_ACTIONS.map((action) => (
+            <div className="planning-shortcut-row" key={action}>
+              <span>{t(SHORTCUT_LABEL_KEYS[action])}</span>
+              <kbd className="planning-keycap">{shortcuts[action]}{action === "object.delete" && shortcuts[action] !== "Backspace" ? " / Backspace" : ""}</kbd>
+              <button type="button" className="btn h-8 min-h-0 px-2 text-xs" onClick={() => { setRecording(action); setError(null); dialog.current?.focus(); }}>
+                {recording === action ? t("planning.shortcut.recording") : t("planning.shortcut.record")}
+              </button>
+            </div>
+          ))}
+        </div>
+        <p className="min-h-5 text-xs text-danger" role="status" aria-live="polite">{error ?? (recording ? t("planning.shortcut.recording") : "")}</p>
+        <div className="planning-shortcuts-footer">
+          <button type="button" className="btn h-9 min-h-0 text-xs" onClick={() => { onChange({ ...DEFAULT_SHORTCUTS }); setRecording(null); setError(null); }}>{t("planning.shortcut.reset")}</button>
+          <button type="button" className="btn btn-primary h-9 min-h-0 text-xs" onClick={onClose}>{t("common.close")}</button>
+        </div>
+      </div>
     </div>
   );
 };
@@ -327,7 +468,7 @@ const StructurePicker: React.FC<{ catalog: StructureCatalog | null; value: strin
 
 /* ───────────── фракция построек ───────────── */
 
-const FactionPicker: React.FC<{ value: Faction | null; onChange: (f: Faction) => void }> = ({ value, onChange }) => {
+const FactionPicker: React.FC<{ value: Faction | null; onChange: (f: Faction) => void; wardensShortcut?: string; colonialsShortcut?: string }> = ({ value, onChange, wardensShortcut, colonialsShortcut }) => {
   const t = useT();
   return (
     <div className="flex flex-col gap-1">
@@ -336,7 +477,9 @@ const FactionPicker: React.FC<{ value: Faction | null; onChange: (f: Faction) =>
         {FACTIONS.map((f) => (
           <button key={f} type="button" className={cn("planning-unit", value === f && "is-active")} onClick={() => onChange(f)} aria-pressed={value === f}>
             <span className="planning-unit-dot" style={{ background: FACTION_COLOR[f] }} />
-            {t(f === "wardens" ? "world.wardens" : "world.colonials")}
+            <span className="min-w-0 flex-1 text-left">{t(f === "wardens" ? "world.wardens" : "world.colonials")}</span>
+            {f === "wardens" && wardensShortcut ? <kbd className="planning-keycap">{wardensShortcut}</kbd> : null}
+            {f === "colonials" && colonialsShortcut ? <kbd className="planning-keycap">{colonialsShortcut}</kbd> : null}
           </button>
         ))}
       </div>

@@ -6,6 +6,7 @@ import { M_PER_PX_X, UNIT_COLOR, fmtMeters, measure, moveShape, newId, rectFrom,
 import { PlanLayer } from "@/features/planning/ui/PlanLayer";
 import { REPORT_STATUS_LABEL, type Report } from "@/entities/report";
 import { Icon, assetUrl, cn, useT, type MessageKey } from "@/shared";
+import { isTextEntryTarget, resolveMapIntent, shortcutFromEvent, type ShortcutMap } from "@/features/planning/model/toolInteractions";
 
 const MIN_SCALE = 0.05;
 const MAX_SCALE = 3;
@@ -63,6 +64,12 @@ export interface Editor {
   onFrame?: (rect: Rect) => void;
 }
 
+export interface MapCanvasControls {
+  zoomIn: () => void;
+  zoomOut: () => void;
+  fit: () => void;
+}
+
 /** Черновик объекта, который тянут мышью от start до p. */
 function draftShape(tool: Tool, start: Point, p: Point, d: Defaults): Shape | null {
   const { angle, meters } = measure(start, p);
@@ -110,9 +117,14 @@ export const MapCanvas: React.FC<{
   selectingRegions: boolean;
   focusRegion?: { key: string; request: number } | null;
   frontlinePoints?: FrontlinePoint[] | null;
+  controlsRef?: React.MutableRefObject<MapCanvasControls | null>;
+  sideOpen?: boolean;
+  cancelSignal?: number;
+  shortcuts?: ShortcutMap;
+  readOnly?: boolean;
   /** Просмотр снимка: только этот кусок карты, без правки — панорама, масштаб и подсказки. */
   frame?: Rect | null;
-}> = ({ data, hidden, editor, selectedRegions, onToggleRegion, selectingRegions, focusRegion, frontlinePoints, frame }) => {
+}> = ({ data, hidden, editor, selectedRegions, onToggleRegion, selectingRegions, focusRegion, frontlinePoints, controlsRef, sideOpen = false, cancelSignal = 0, shortcuts, frame, readOnly: forceReadOnly = false }) => {
   const t = useT();
   const frontlineClipId = React.useId().replace(/:/g, "");
   const box = React.useRef<HTMLDivElement>(null);
@@ -139,17 +151,55 @@ export const MapCanvas: React.FC<{
   const [draft, setDraftState] = React.useState<Shape | null>(null);
   // черновик ещё и в ref: быстрый «рывок» мышью отпускает кнопку раньше перерисовки
   const draftRef = React.useRef<Shape | null>(null);
-  const setDraft = (d: Shape | null) => {
+  const setDraft = React.useCallback((d: Shape | null) => {
     draftRef.current = d;
     setDraftState(d);
-  };
+  }, []);
   const pointers = React.useRef(new Map<number, Point>());
   const pinch = React.useRef<number | null>(null);
   const gesture = React.useRef<Gesture>(null);
+  const spacePressed = React.useRef(false);
   const [frameDraft, setFrameDraft] = React.useState<Rect | null>(null);
-  const readOnly = Boolean(frame);
+  const readOnly = Boolean(frame) || forceReadOnly;
   const ed = React.useRef(editor);
   ed.current = editor;
+
+  React.useEffect(() => {
+    const onDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const map = box.current?.closest(".planning-map");
+      const mapFocusedOrHovered = Boolean(map && ((target && map.contains(target)) || map.matches(":hover")));
+      if (shortcutFromEvent(event) !== (shortcuts?.["map.pan"] ?? "Space") || !mapFocusedOrHovered || isTextEntryTarget(target) || target?.closest("button, a, summary, [role='button'], [role='dialog']")) return;
+      spacePressed.current = true;
+      event.preventDefault();
+    };
+    const onUp = (event: KeyboardEvent) => {
+      const binding = shortcuts?.["map.pan"] ?? "Space";
+      const key = shortcutFromEvent({ key: event.key, code: event.code });
+      const bindingParts = binding.split("+");
+      const bindingKey = binding.endsWith("++") ? "+" : bindingParts[bindingParts.length - 1];
+      if (key === bindingKey) spacePressed.current = false;
+    };
+    const onBlur = () => { spacePressed.current = false; };
+    window.addEventListener("keydown", onDown);
+    window.addEventListener("keyup", onUp);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      spacePressed.current = false;
+      window.removeEventListener("keydown", onDown);
+      window.removeEventListener("keyup", onUp);
+      window.removeEventListener("blur", onBlur);
+    };
+  }, [shortcuts]);
+
+  React.useEffect(() => {
+    if (!cancelSignal) return;
+    gesture.current = null;
+    pointers.current.clear();
+    pinch.current = null;
+    setDraft(null);
+    setFrameDraft(null);
+  }, [cancelSignal, setDraft]);
 
   // В режиме выбора карта остаётся обзором. После подтверждения показываем только выбранные
   // регионы и считаем границы по ним, чтобы кадр не оставался масштабированным под всю войну.
@@ -180,17 +230,26 @@ export const MapCanvas: React.FC<{
   const fit = React.useCallback(() => {
     const el = box.current;
     if (!el) return;
-    const { width, height } = el.getBoundingClientRect();
-    const canvasLeft = el.getBoundingClientRect().left;
-    const filters = el.closest(".planning-map")?.querySelector(".planning-filters");
-    const filtersRight = filters?.getBoundingClientRect().right ?? canvasLeft;
-    const insetLeft = !frame && !selectingRegions && selectedRegions.size > 0
-      ? Math.min(width * 0.55, Math.max(0, filtersRight - canvasLeft))
+    const rect = el.getBoundingClientRect();
+    const { width, height } = rect;
+    const map = el.closest(".planning-map");
+    const rail = map?.querySelector<HTMLElement>(".planning-tool-rail");
+    const inspector = map?.querySelector<HTMLElement>(".planning-side");
+    const mobile = window.matchMedia("(max-width: 1023px)").matches;
+    const mapLayout = !frame && !selectingRegions;
+    const railRect = rail?.getBoundingClientRect();
+    const insetLeft = mapLayout && !mobile
+      ? Math.min(width * 0.45, Math.max(0, (railRect?.right ?? rect.left) - rect.left + 12))
       : 0;
-    const availableWidth = Math.max(1, width - insetLeft);
-    const scale = Math.min(availableWidth / target.w, height / target.h) * (frame ? 0.98 : 0.94);
-    setView({ scale, x: insetLeft + (availableWidth - target.w * scale) / 2 - target.minX * scale, y: (height - target.h * scale) / 2 - target.minY * scale });
-  }, [target, frame, selectingRegions, selectedRegions, setView]);
+    const insetTop = mapLayout && mobile ? Math.max(0, (railRect?.bottom ?? rect.top) - rect.top + 12) : 0;
+    const inspectorRect = mapLayout && sideOpen ? inspector?.getBoundingClientRect() : undefined;
+    const insetRight = mapLayout && !mobile && inspectorRect ? Math.max(0, rect.right - inspectorRect.left + 12) : 0;
+    const insetBottom = mapLayout && mobile && inspectorRect ? Math.max(0, rect.bottom - inspectorRect.top + 12) : 0;
+    const availableWidth = Math.max(1, width - insetLeft - insetRight);
+    const availableHeight = Math.max(1, height - insetTop - insetBottom);
+    const scale = Math.min(availableWidth / target.w, availableHeight / target.h) * (frame ? 0.98 : 0.94);
+    setView({ scale, x: insetLeft + (availableWidth - target.w * scale) / 2 - target.minX * scale, y: insetTop + (availableHeight - target.h * scale) / 2 - target.minY * scale });
+  }, [target, frame, selectingRegions, selectedRegions, sideOpen, setView]);
 
   // вписать карту при открытии; при смене размера окна (боковая панель, поворот телефона)
   // масштаб сохраняется, а центр карты остаётся в центре
@@ -241,10 +300,17 @@ export const MapCanvas: React.FC<{
       return { scale, x: px - (px - v.x) * k, y: py - (py - v.y) * k };
     }, true);
   }, [setView]);
-  const zoomCenter = (factor: number) => {
+  const zoomCenter = React.useCallback((factor: number) => {
     const r = box.current?.getBoundingClientRect();
     if (r) zoomAt(factor, r.width / 2, r.height / 2);
-  };
+  }, [zoomAt]);
+  const zoomIn = React.useCallback(() => zoomCenter(1.5), [zoomCenter]);
+  const zoomOut = React.useCallback(() => zoomCenter(1 / 1.5), [zoomCenter]);
+  React.useEffect(() => {
+    if (!controlsRef) return;
+    controlsRef.current = { zoomIn, zoomOut, fit };
+    return () => { controlsRef.current = null; };
+  }, [controlsRef, zoomIn, zoomOut, fit]);
 
   // колесо — не пассивный слушатель, иначе страница прокручивается вместе с картой
   React.useEffect(() => {
@@ -268,6 +334,7 @@ export const MapCanvas: React.FC<{
   const onPointerDown = (e: React.PointerEvent) => {
     const target = e.target as Element;
     if (target.closest("button, input, select, textarea, a") || !viewRef.current) return;
+    e.currentTarget.focus({ preventScroll: true });
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
@@ -279,8 +346,10 @@ export const MapCanvas: React.FC<{
       setDraft(null);
       return;
     }
-    const { tool, selected, defaults, onSelect, onAdd, onDelete } = ed.current;
+    const { tool, selected, defaults, onSelect, onAdd } = ed.current;
     const shapeId = target.closest<SVGElement>("[data-shape]")?.dataset.shape ?? null;
+    const routeHandle = target.closest<SVGElement>("[data-route-handle]");
+    const handle = target.closest("[data-handle]");
     const p = toWorld(e.clientX, e.clientY);
     if (selectingRegions) {
       const regionKey = target.closest<HTMLElement>("[data-region]")?.dataset.region;
@@ -288,50 +357,52 @@ export const MapCanvas: React.FC<{
       gesture.current = { type: "pan" };
       return;
     }
-    if (!isInSelectedRegion(p)) {
+    const insideSelectedRegion = isInSelectedRegion(p);
+    const intent = resolveMapIntent({
+      tool,
+      hitShape: Boolean(shapeId),
+      hitHandle: Boolean(routeHandle && shapeId === selected || handle && shapeId === selected),
+      primaryButton: e.button === 0,
+      readOnly,
+      space: spacePressed.current,
+      insideSelectedRegion,
+    });
+    if (intent === "pan") {
+      if (tool === "select" && e.button === 0 && !spacePressed.current && insideSelectedRegion && !shapeId && !readOnly) onSelect(null);
       gesture.current = { type: "pan" };
-      return;
-    }
-    if (readOnly || e.button === 1 || e.button === 2) {
-      gesture.current = { type: "pan" };
-    } else if (tool === "frame") {
-      gesture.current = { type: "frame", start: p };
-    } else if (tool === "eraser") {
-      if (shapeId) onDelete(shapeId);
-      gesture.current = shapeId ? null : { type: "pan" };
-    } else if (tool === "select") {
-      const routeHandle = target.closest<SVGElement>("[data-route-handle]");
+    } else if (intent === "resize") {
       if (routeHandle && shapeId && Number.isInteger(Number(routeHandle.dataset.routeHandle))) {
         onSelect(shapeId);
         gesture.current = { type: "route-handle", id: shapeId, index: Number(routeHandle.dataset.routeHandle) };
-      }
-      else if (selected && target.closest("[data-handle]")) gesture.current = { type: "handle", id: selected };
-      else if (shapeId) {
-        onSelect(shapeId);
-        gesture.current = { type: "move", id: shapeId, last: p };
+      } else if (selected && handle) {
+        gesture.current = { type: "handle", id: selected };
       } else {
-        onSelect(null);
         gesture.current = { type: "pan" };
       }
-    } else if (tool === "structure") {
+    } else if (intent === "move" && shapeId) {
+      onSelect(shapeId);
+      gesture.current = { type: "move", id: shapeId, last: p };
+    } else if (intent === "frame") {
+      gesture.current = { type: "frame", start: p };
+    } else if (intent === "place" && tool === "structure") {
       if (defaults.structure) {
         const shape: Shape = { id: newId(), kind: "structure", x: p.x, y: p.y, angle: 0, size: 100, ref: defaults.structure, team: defaults.team };
         onAdd(shape);
         gesture.current = null;
       } else gesture.current = { type: "pan" };
-    } else if (tool === "order") {
+    } else if (intent === "place" && tool === "order") {
       const report = defaults.order ? ed.current.orders.find((o) => o.id === defaults.order) : null;
       if (report) {
         onAdd({ id: newId(), kind: "order", x: p.x, y: p.y, angle: 0, size: 100, report: report.id, title: report.title });
         gesture.current = null;
       } else gesture.current = { type: "pan" };
-    } else if (tool === "point") {
+    } else if (intent === "place" && tool === "point") {
       onAdd({ id: newId(), kind: "point", x: p.x, y: p.y, angle: 0, size: 100, point: defaults.point, label: defaults.pointLabel.trim(), note: "" });
       gesture.current = null;
-    } else if (tool === "freehand") {
+    } else if (intent === "draw" && tool === "freehand") {
       gesture.current = { type: "freehand", points: [p] };
       setDraft(freehandShape([p], defaults));
-    } else {
+    } else if (intent === "draw") {
       gesture.current = { type: "draw", start: p };
     }
   };
@@ -447,12 +518,14 @@ export const MapCanvas: React.FC<{
     }),
     [t],
   );
-  const cursor = readOnly || editor.tool === "select" ? undefined : editor.tool === "eraser" ? "cell" : "crosshair";
+  const cursor = readOnly || editor.tool === "select" ? undefined : "crosshair";
 
   return (
     <div
       ref={box}
       className={cn("planning-canvas", !readOnly && editor.tool !== "select" && "is-drawing")}
+      tabIndex={0}
+      aria-label={t("planning.canvasLabel")}
       style={{ cursor }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
@@ -509,9 +582,9 @@ export const MapCanvas: React.FC<{
         </div>
       ) : null}
       <div className="planning-zoom">
-        <button type="button" className="icon-btn" onClick={() => zoomCenter(1.5)} aria-label={t("planning.zoomIn")} title={t("planning.zoomIn")}><Icon name="plus" size={16} /></button>
-        <button type="button" className="icon-btn" onClick={() => zoomCenter(1 / 1.5)} aria-label={t("planning.zoomOut")} title={t("planning.zoomOut")}><Icon name="minus" size={16} /></button>
-        <button type="button" className="icon-btn" onClick={fit} aria-label={t("planning.fit")} title={t("planning.fit")}><Icon name="map" size={16} /></button>
+        <button type="button" className="icon-btn" onClick={zoomIn} aria-label={t("planning.zoomIn")} title={`${t("planning.zoomIn")} · ${shortcuts?.["map.zoomIn"] ?? "+"}`}><Icon name="plus" size={16} /><kbd className="planning-map-key">{shortcuts?.["map.zoomIn"] ?? "+"}</kbd></button>
+        <button type="button" className="icon-btn" onClick={zoomOut} aria-label={t("planning.zoomOut")} title={`${t("planning.zoomOut")} · ${shortcuts?.["map.zoomOut"] ?? "-"}`}><Icon name="minus" size={16} /><kbd className="planning-map-key">{shortcuts?.["map.zoomOut"] ?? "-"}</kbd></button>
+        <button type="button" className="icon-btn" onClick={fit} aria-label={t("planning.fit")} title={`${t("planning.fit")} · ${shortcuts?.["map.fit"] ?? "0"}`}><Icon name="map" size={16} /><kbd className="planning-map-key">{shortcuts?.["map.fit"] ?? "0"}</kbd></button>
       </div>
     </div>
   );
