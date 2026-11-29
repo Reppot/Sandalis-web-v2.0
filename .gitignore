@@ -57,3 +57,10 @@ desktop/resources/*
 !desktop/resources/chronomancer-icon.png
 desktop/release/
 desktop/npm-audit.json
+desktop-light/node_modules/
+desktop-light/dist/
+desktop-light/src-tauri/target/
+desktop-light/src-tauri/icons/
+desktop-light/src-tauri/resources/
+desktop-light/public/chronum-icon.png
+desktop-light/public/fonts/chronum-display.woff2

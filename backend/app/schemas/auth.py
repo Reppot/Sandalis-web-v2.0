@@ -63,6 +63,33 @@ class TokenResponse(BaseModel):
     message: str             # локализованное уведомление
 
 
+class DesktopHandoffIssue(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    code_challenge: Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{43}$")]
+
+
+class DesktopHandoffIssued(BaseModel):
+    code: str
+    expires_in: int
+
+
+class DesktopHandoffExchange(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    code: Annotated[str, Field(min_length=40, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")]
+    code_verifier: Annotated[str, Field(min_length=43, max_length=128, pattern=r"^[A-Za-z0-9._~-]+$")]
+
+
+class DesktopHandoffToken(BaseModel):
+    access_token: str
+    token_type: Literal["bearer"] = "bearer"
+    expires_in: int
+    clan_id: str
+    clan_name: str
+    display_name: str
+
+
 class DiscordUserProfile(BaseModel):
     """Нормализованный профиль Discord (GET /users/@me, scope=identify)."""
     model_config = ConfigDict(extra="ignore", str_strip_whitespace=True)

@@ -1,0 +1,105 @@
+name: Chronum Windows Release
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "desktop/**"
+      - "desktop-light/**"
+      - "frontend/**"
+      - "backend/**"
+      - ".github/workflows/chronum-release.yml"
+  push:
+    tags: ["v0.1.44"]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the installers as a GitHub release
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            desktop/package-lock.json
+            desktop-light/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Build website handoff route
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build
+
+      - name: Build full Chronum installer
+        working-directory: desktop
+        run: |
+          npm ci
+          npm run dist:win
+
+      - name: Build compact Chronum Light installer
+        working-directory: desktop-light
+        run: |
+          npm ci
+          npm run bundle:win
+
+      - name: Stage release files and checksums
+        shell: pwsh
+        run: |
+          $stage = Join-Path $env:GITHUB_WORKSPACE "release-artifacts"
+          New-Item -ItemType Directory -Path $stage -Force | Out-Null
+          Copy-Item "desktop/release/Chronum-Setup-0.1.44.exe" $stage
+          Copy-Item "desktop/release/Chronum-Setup-0.1.44.exe.blockmap" $stage
+          Copy-Item "desktop/release/latest.yml" $stage
+          $light = Get-ChildItem "desktop-light/src-tauri/target/release/bundle/nsis" -Filter "*.exe" | Select-Object -First 1
+          if (-not $light) { throw "Chronum Light NSIS installer was not produced" }
+          Copy-Item $light.FullName (Join-Path $stage "Chronum-Light-Setup-0.1.44.exe")
+          $lines = Get-ChildItem $stage -File | Where-Object Name -ne "SHA256SUMS.txt" | Sort-Object Name | ForEach-Object {
+            $hash = (Get-FileHash -Algorithm SHA256 $_.FullName).Hash.ToLowerInvariant()
+            "$hash  $($_.Name)"
+          }
+          Set-Content -Path (Join-Path $stage "SHA256SUMS.txt") -Value $lines -Encoding ascii
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chronum-0.1.44-windows
+          path: release-artifacts/*
+          if-no-files-found: error
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v0.1.44') || inputs.publish == true
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: chronum-0.1.44-windows
+          path: release-artifacts
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1.44
+          name: Chronum 0.1.44
+          body_path: desktop/release-notes/0.1.44.md
+          draft: false
+          prerelease: false
+          files: release-artifacts/*

@@ -1,14 +1,17 @@
 from __future__ import annotations
 
+import base64
+import hashlib
 import logging
 import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from fastapi import APIRouter, Cookie, Depends, Header, Query, Response, status
 from fastapi.responses import JSONResponse, RedirectResponse
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import (
@@ -21,9 +24,10 @@ from app.api.deps import (
 from app.core.config import settings
 from app.core.errors import AppError, NotFoundError, PermissionDeniedError, UnauthorizedError
 from app.core.i18n import Translator, normalize_locale
-from app.core.permissions import ClanRole, Scopes, scopes_for
+from app.core.permissions import ALL_PERMISSIONS, ClanRole, Scopes, has_scope, scopes_for
 from app.core.security import Principal, is_site_admin, issue_access_token
 from app.core.tenancy import bypass_clan_filter
+from app.models.desktop_handoff import DesktopAuthHandoff
 from app.models.rbac import Clan, ClanMembership, User
 from app.models.setup import DiscordSetup
 from app.schemas.auth import (
@@ -32,6 +36,10 @@ from app.schemas.auth import (
     DeveloperClanRead,
     DeveloperEnter,
     DevTokenRequest,
+    DesktopHandoffExchange,
+    DesktopHandoffIssue,
+    DesktopHandoffIssued,
+    DesktopHandoffToken,
     DiscordSetupRead,
     DiscordSetupSelect,
     LocaleUpdate,
@@ -69,6 +77,16 @@ async def get_auth_service(session: DbDep, translator: AuthTranslator) -> AuthSe
 
 
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
+
+
+def _discord_setup_redirect(return_to: str | None) -> str:
+    """Return the user to the initiating page while preserving the setup marker."""
+    if not return_to:
+        return setup_redirect_url()
+    target = urlsplit(safe_return_to(return_to))
+    query = dict(parse_qsl(target.query, keep_blank_values=True))
+    query["setup"] = "guild"
+    return urlunsplit((target.scheme, target.netloc, target.path, urlencode(query), ""))
 
 
 # ---------------- session cookie ------------------------------------------- #
@@ -369,7 +387,9 @@ async def discord_callback(
                     {"setup_required": True}, status_code=status.HTTP_202_ACCEPTED
                 )
             else:
-                body = RedirectResponse(setup_redirect_url(), status_code=status.HTTP_302_FOUND)
+                body = RedirectResponse(
+                    _discord_setup_redirect(oauth_state.return_to), status_code=status.HTTP_302_FOUND
+                )
             _set_setup_cookie(body, setup)
             return body
         membership = await service.resolve_discord_membership(
@@ -496,6 +516,105 @@ async def discord_setup_select(
     _set_session_cookie(response, token.access_token)
     response.delete_cookie(key=SETUP_COOKIE, path="/")
     return token
+
+
+# ---------------- Chronum Light: browser-to-native one-time handoff --------- #
+DESKTOP_HANDOFF_TTL_SEC = 120
+DESKTOP_LIGHT_TOKEN_TTL_MIN = 15
+
+
+@router.post(
+    "/desktop-light/handoff",
+    response_model=DesktopHandoffIssued,
+    summary="Issue one-time PKCE handoff code for Chronum Light",
+    responses={401: {"description": "A valid signed-in clan session is required"}},
+)
+async def issue_desktop_light_handoff(
+    payload: DesktopHandoffIssue,
+    principal: Annotated[Principal, Depends(PermissionChecker([Scopes.STOCKPILES_ITEMS]))],
+    session: DbDep,
+) -> DesktopHandoffIssued:
+    if principal.subject_type != "user" or principal.developer or principal.desktop_scan:
+        raise PermissionDeniedError()
+
+    now = datetime.now(UTC)
+    await session.execute(delete(DesktopAuthHandoff).where(DesktopAuthHandoff.expires_at <= now))
+    code = secrets.token_urlsafe(32)
+    session.add(DesktopAuthHandoff(
+        code_hash=hashlib.sha256(code.encode("ascii")).hexdigest(),
+        user_id=principal.user_id,
+        clan_id=principal.clan_id,
+        pkce_challenge=payload.code_challenge,
+        expires_at=now + timedelta(seconds=DESKTOP_HANDOFF_TTL_SEC),
+    ))
+    await session.commit()
+    return DesktopHandoffIssued(code=code, expires_in=DESKTOP_HANDOFF_TTL_SEC)
+
+
+@router.post(
+    "/desktop-light/exchange",
+    response_model=DesktopHandoffToken,
+    summary="Exchange a single-use PKCE code for a restricted Chronum Light token",
+)
+async def exchange_desktop_light_handoff(
+    payload: DesktopHandoffExchange,
+    session: DbDep,
+) -> DesktopHandoffToken:
+    challenge = base64.urlsafe_b64encode(
+        hashlib.sha256(payload.code_verifier.encode("ascii")).digest()
+    ).decode("ascii").rstrip("=")
+    now = datetime.now(UTC)
+    row = (await session.execute(
+        update(DesktopAuthHandoff)
+        .where(
+            DesktopAuthHandoff.code_hash == hashlib.sha256(payload.code.encode("ascii")).hexdigest(),
+            DesktopAuthHandoff.pkce_challenge == challenge,
+            DesktopAuthHandoff.expires_at > now,
+            DesktopAuthHandoff.consumed_at.is_(None),
+        )
+        .values(consumed_at=now)
+        .returning(DesktopAuthHandoff.user_id, DesktopAuthHandoff.clan_id)
+        .execution_options(synchronize_session=False)
+    )).first()
+    if row is None:
+        raise UnauthorizedError(code="desktop_handoff_invalid")
+
+    # Commit consumption before checking current membership. A revoked account must
+    # not be able to retry the same code after its membership is restored.
+    await session.commit()
+    with bypass_clan_filter():
+        current = (await session.execute(
+            select(ClanMembership, Clan.name, User.display_name)
+            .join(Clan, Clan.id == ClanMembership.clan_id)
+            .join(User, User.id == ClanMembership.user_id)
+            .where(ClanMembership.user_id == row.user_id, ClanMembership.clan_id == row.clan_id)
+            .limit(1)
+        )).first()
+    if current is None:
+        raise UnauthorizedError(code="desktop_handoff_invalid")
+    membership, clan_name, display_name = current
+    current_scopes = scopes_for(membership.role, membership.extra_scopes, membership.revoked_scopes)
+    if not membership.is_active or not has_scope(current_scopes, Scopes.STOCKPILES_ITEMS):
+        raise UnauthorizedError(code="desktop_handoff_invalid")
+
+    restricted_scopes = [scope for scope in ALL_PERMISSIONS if scope != Scopes.STOCKPILES_ITEMS]
+    token = issue_access_token(
+        user_id=row.user_id,
+        clan_id=row.clan_id,
+        role=ClanRole.GUEST,
+        extra_scopes=[Scopes.STOCKPILES_ITEMS],
+        revoked_scopes=restricted_scopes,
+        display_name=display_name,
+        ttl_minutes=DESKTOP_LIGHT_TOKEN_TTL_MIN,
+        desktop_scan=True,
+    )
+    return DesktopHandoffToken(
+        access_token=token,
+        expires_in=DESKTOP_LIGHT_TOKEN_TTL_MIN * 60,
+        clan_id=row.clan_id,
+        clan_name=clan_name,
+        display_name=display_name,
+    )
 
 
 # ---------------- режим разработчика -------------------------------------- #

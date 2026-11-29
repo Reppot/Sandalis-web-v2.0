@@ -13,7 +13,7 @@ from app.core.config import settings
 from app.core.db import AsyncSessionLocal
 from app.core.errors import PermissionDeniedError, UnauthorizedError
 from app.core.i18n import Translator, normalize_locale, parse_accept_language
-from app.core.permissions import ClanRole, scopes_for
+from app.core.permissions import ClanRole, Scopes, has_scope, scopes_for
 from app.core.security import Principal, decode_access_token, hash_clan_token
 from app.core.tenancy import bind_session_to_clan, bypass_clan_filter, set_current_clan_id
 from app.models.rbac import ClanApiToken, ClanMembership
@@ -107,9 +107,16 @@ async def get_principal(
     else:
         raise UnauthorizedError()
 
+    if principal.desktop_scan and not (
+        request.method == "POST" and request.url.path.rstrip("/") == "/api/v1/stockpiles/import-scan"
+    ):
+        raise PermissionDeniedError()
+
     # JWTs carry a compact permission snapshot, but membership is authoritative.
     # Refresh it on every user request so removal/demotion takes effect immediately.
-    if settings.AUTH_MEMBERSHIP_CHECK and principal.subject_type == "user" and not principal.developer:
+    if principal.subject_type == "user" and not principal.developer and (
+        settings.AUTH_MEMBERSHIP_CHECK or principal.desktop_scan
+    ):
         with bypass_clan_filter():
             membership = (await session.execute(
                 select(ClanMembership).where(
@@ -119,10 +126,17 @@ async def get_principal(
             )).scalar_one_or_none()
         if membership is None or not membership.is_active:
             raise UnauthorizedError(code="invalid_token")
-        principal = principal.model_copy(update={
-            "role": membership.role,
-            "scopes": scopes_for(membership.role, membership.extra_scopes, membership.revoked_scopes),
-        })
+        current_scopes = scopes_for(membership.role, membership.extra_scopes, membership.revoked_scopes)
+        if principal.desktop_scan:
+            # Keep the Light token narrow even after the normal membership refresh.
+            if not has_scope(current_scopes, Scopes.STOCKPILES_ITEMS):
+                raise UnauthorizedError(code="invalid_token")
+            principal = principal.model_copy(update={
+                "role": ClanRole.GUEST,
+                "scopes": frozenset({Scopes.STOCKPILES_ITEMS}),
+            })
+        else:
+            principal = principal.model_copy(update={"role": membership.role, "scopes": current_scopes})
 
     # чёрный список клана: уже выданная сессия перестаёт действовать (командир и разработчик — нет)
     if principal.subject_type == "user" and not principal.developer and principal.role != ClanRole.OWNER:
