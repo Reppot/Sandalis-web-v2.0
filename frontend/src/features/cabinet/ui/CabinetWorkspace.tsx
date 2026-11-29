@@ -140,7 +140,14 @@ const THEME_GROUPS: { label: MessageKey; choices: { key: Theme; label: MessageKe
   },
   {
     label: "settings.themeGroupAscii",
-    choices: [{ key: "ascii", label: "settings.themeAscii", hint: "settings.themeAsciiHint" }],
+    choices: [
+      { key: "ascii", label: "settings.themeAscii", hint: "settings.themeAsciiHint" },
+      { key: "ascii-colonials", label: "settings.themeAsciiColonials", hint: "settings.themeAsciiColonialsHint" },
+      { key: "ascii-wardens", label: "settings.themeAsciiWardens", hint: "settings.themeAsciiWardensHint" },
+      { key: "ascii-horror", label: "settings.themeAsciiHorror", hint: "settings.themeAsciiHorrorHint" },
+      { key: "ascii-zephyr", label: "settings.themeAsciiZephyr", hint: "settings.themeAsciiZephyrHint" },
+      { key: "ascii-pinky", label: "settings.themeAsciiPinky", hint: "settings.themeAsciiPinkyHint" },
+    ],
   },
 ];
 

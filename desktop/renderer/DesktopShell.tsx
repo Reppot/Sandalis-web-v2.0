@@ -544,7 +544,7 @@ export default function DesktopShell() {
       const data = event.data as { type?: string; canBack?: boolean; canForward?: boolean; direction?: string; theme?: string; requestId?: string };
       if (data?.type === 'chronomancer:theme-change') {
         const candidate = data.theme === 'dark' ? 'red' : data.theme;
-        if (typeof candidate === 'string' && ['red', 'lime', 'light', 'amber', 'contrast', 'noir', 'soft', 'ascii'].includes(candidate)) {
+        if (typeof candidate === 'string' && ['red', 'lime', 'light', 'amber', 'contrast', 'noir', 'soft', 'ascii', 'ascii-colonials', 'ascii-wardens', 'ascii-horror', 'ascii-zephyr', 'ascii-pinky'].includes(candidate)) {
           document.querySelector('.desktop-shell')?.setAttribute('data-skin', candidate);
         }
       } else if (sourceFrame === frame && data?.type === 'chronomancer:history-state') {
@@ -576,8 +576,8 @@ export default function DesktopShell() {
   }, [moveTabHistory, navigateHistory, navigateTab, status]);
 
   React.useEffect(() => {
-    type DesktopSkin = 'red' | 'lime' | 'light' | 'amber' | 'contrast' | 'noir' | 'soft' | 'ascii';
-    const isSkin = (candidate: string): candidate is DesktopSkin => ['red', 'lime', 'light', 'amber', 'contrast', 'noir', 'soft', 'ascii'].includes(candidate);
+    type DesktopSkin = 'red' | 'lime' | 'light' | 'amber' | 'contrast' | 'noir' | 'soft' | 'ascii' | 'ascii-colonials' | 'ascii-wardens' | 'ascii-horror' | 'ascii-zephyr' | 'ascii-pinky';
+    const isSkin = (candidate: string): candidate is DesktopSkin => ['red', 'lime', 'light', 'amber', 'contrast', 'noir', 'soft', 'ascii', 'ascii-colonials', 'ascii-wardens', 'ascii-horror', 'ascii-zephyr', 'ascii-pinky'].includes(candidate);
     const syncTheme = (value?: string | null) => {
       let stored = value;
       try {

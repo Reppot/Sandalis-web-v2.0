@@ -33,7 +33,7 @@ type PlanMode = "mine" | "clan";
  * реликвии, склады, порты, береговые орудия, аэродромы; каждый вид скрывается фильтром.
  * Слева на карте — панель инструментов с клавишами, справа — настройки, объекты и слои.
  * План — свой (в этом браузере) или общий план клана, который офицеры редактируют вместе.
- * Между войнами (сопротивление) — только гексы и города и предупреждение.
+ * Между войнами (сопротивление) — карта без построек War API; свои планы и инструменты доступны.
  */
 export const PlanningWorkspace: React.FC = () => {
   const t = useT();
@@ -413,7 +413,7 @@ export const PlanningWorkspace: React.FC = () => {
         </div>
       ) : null}
 
-      {data && !resistance ? (
+      {data ? (
         <div data-guide="planning-region-actions" className={cn("planning-region-toolbar", selectingRegions && "is-selecting")} aria-label={t("planning.regions", { n: regionSelection.size })}>
           <RegionSearch regions={data.regions} onNavigate={navigateToRegion} />
           <button data-guide="planning-regions" type="button" className={cn("btn planning-side-btn", selectingRegions && "is-active")} onClick={() => setSelectingRegions((v) => !v)} aria-pressed={selectingRegions}>
