@@ -714,7 +714,8 @@ async fn exchange_code(app: AppHandle, code: String, code_verifier: String) {
     match result {
         Ok(token) if token.expires_in > 0 && token.expires_in <= TOKEN_TTL_SECONDS => {
             let expires_at = Utc::now().timestamp() + token.expires_in;
-            let Ok(mut auth) = app.state::<LightState>().auth.lock() else {
+            let light_state = app.state::<LightState>();
+            let Ok(mut auth) = light_state.auth.lock() else {
                 let _ = app.emit("chronum-auth", AuthView::signed_out(Some("internal")));
                 return;
             };
