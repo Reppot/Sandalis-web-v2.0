@@ -291,6 +291,7 @@ async def create_clan_token(
 async def discord_login(
     clan_id: Annotated[str | None, Query(max_length=64)] = None,
     return_to: Annotated[str | None, Query(max_length=512)] = None,
+    select_server: Annotated[bool, Query()] = False,
 ) -> Response:
     if not settings.DISCORD_CLIENT_ID or not settings.DISCORD_CLIENT_SECRET:
         raise AppError(
@@ -300,7 +301,7 @@ async def discord_login(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             params={},
         )
-    state = make_state(clan_id=clan_id, return_to=return_to)
+    state = make_state(clan_id=clan_id, return_to=return_to, select_server=select_server)
     redirect = RedirectResponse(build_authorize_url(state), status_code=status.HTTP_302_FOUND)
     _set_oauth_state_cookie(redirect, verify_state(state).nonce)
     return redirect
@@ -367,7 +368,7 @@ async def discord_callback(
         joins = [] if oauth_state.clan_id else await service.joinable_clans(
             user_id=profile.id, access_token=token.access_token, guilds=guilds,
         )
-        if owned or joins:
+        if owned or joins or oauth_state.select_server:
             # владелец серверов: выбор сервера клана (или уже существующего клана)
             setup = await _store_setup(
                 service.session,

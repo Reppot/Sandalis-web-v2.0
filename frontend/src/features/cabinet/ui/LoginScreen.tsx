@@ -120,7 +120,17 @@ export const LoginScreen: React.FC<{ onLoggedIn: (s: UserSession) => void }> = (
             <ServerPicker setup={setup} busy={busy} onPick={(choice) => void run(() => authApi.completeSetup(choice))} onCancel={() => setSetupMode(false)} />
           ) : (
             <div className="auth-form">
-              <a href={authApi.discordLoginUrl()} data-guide="login-discord" className="btn btn-discord auth-submit" style={{ textDecoration: "none" }}>
+              <a
+                href={authApi.discordLoginUrl()}
+                data-guide="login-discord"
+                className="btn btn-discord auth-submit"
+                style={{ textDecoration: "none" }}
+                onClick={(event) => {
+                  if (window.location.protocol !== "app:" || window.parent === window) return;
+                  event.preventDefault();
+                  window.parent.postMessage({ type: "chronomancer:discord-login" }, window.location.origin);
+                }}
+              >
                 <DiscordGlyph />
                 <span>{t("login.discord")}</span>
               </a>

@@ -62,6 +62,7 @@ class OAuthState:
     return_to: str | None = None
     nonce: str = ""
     invite: str | None = None
+    select_server: bool = False
 
 
 def _sign(raw: str) -> str:
@@ -86,7 +87,8 @@ def _decode(raw: str) -> dict[str, Any]:
 
 
 def make_state(
-    clan_id: str | None = None, return_to: str | None = None, invite: str | None = None
+    clan_id: str | None = None, return_to: str | None = None, invite: str | None = None,
+    select_server: bool = False,
 ) -> str:
     """`<base64url(payload)>.<hmac-sha256>`; nonce -> уникальность, exp -> TTL."""
     now = int(time.time())
@@ -99,6 +101,8 @@ def make_state(
     }
     if invite:
         body["invite"] = invite
+    if select_server:
+        body["select_server"] = True
     raw = _encode(body)
     return f"{raw}{STATE_SEP}{_sign(raw)}"
 
@@ -150,11 +154,13 @@ def verify_state(state: str | None) -> OAuthState:
     clan_id = body.get("clan_id")
     return_to = body.get("return_to")
     invite = body.get("invite")
+    select_server = body.get("select_server") is True
     return OAuthState(
         clan_id=clan_id if isinstance(clan_id, str) and clan_id else None,
         return_to=return_to if isinstance(return_to, str) and return_to else None,
         nonce=nonce,
         invite=invite if isinstance(invite, str) and invite else None,
+        select_server=select_server,
     )
 
 

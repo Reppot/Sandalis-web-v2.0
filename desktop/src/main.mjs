@@ -578,7 +578,10 @@ async function getDiscordSetup(ses) {
     const response = await fetchServerApi(ses, SERVER_URL + '/api/v1/auth/discord/setup', {
       headers: { Accept: 'application/json' },
     }, { timeoutMs: API_WARMUP_TIMEOUT_MS, retryTransient: true, retries: API_RETRY_DELAYS_MS.length });
-    if (!response.ok) return null;
+    if (!response.ok) {
+      diagnostics?.warn('auth.server-setup.load.failed', { statusCode: response.status });
+      return null;
+    }
     const setup = await response.json();
     const text = (value, max = 120) => typeof value === 'string' ? value.slice(0, max) : '';
     return {
@@ -617,7 +620,10 @@ async function completeDiscordSetup(ses, selection) {
       method: 'POST', headers, body: JSON.stringify({ [fields[key]]: value }),
     }, { timeoutMs: API_WARMUP_TIMEOUT_MS });
     const payload = await response.json().catch(() => ({}));
-    if (!response.ok) return { ok: false, error: 'Сервер не применил этот выбор. Обновите список и попробуйте ещё раз.' };
+    if (!response.ok) {
+      diagnostics?.warn('auth.server-setup.submit.failed', { statusCode: response.status });
+      return { ok: false, error: 'Сервер не применил этот выбор. Обновите список и попробуйте ещё раз.' };
+    }
     nativeAuth.capture('/api/v1/auth/discord/setup', 'POST', response.status, payload);
     await persistGuest(false);
     return { ok: true };
@@ -842,11 +848,15 @@ function brandIcon() {
     : path.join(root, 'resources', 'chronomancer-icon.png'));
 }
 
-function openLogin(ses) {
+function openLogin(ses, { selectServer = false } = {}) {
   nativeAuth.clear();
   if (authWindow && !authWindow.isDestroyed()) { authWindow.focus(); return; }
-  const loginUrl = SERVER_URL + '/api/v1/auth/discord/login?return_to=%2F';
-  diagnostics?.info('auth.login.window.opened', { target: diagnosticUrl(loginUrl) });
+  const loginUrl = new URL('/api/v1/auth/discord/login', SERVER_URL);
+  loginUrl.searchParams.set('return_to', '/');
+  if (selectServer) loginUrl.searchParams.set('select_server', 'true');
+  diagnostics?.info('auth.login.window.opened', {
+    target: diagnosticUrl(loginUrl.href), purpose: selectServer ? 'server-selection' : 'sign-in',
+  });
   authWindow = new BrowserWindow({
     title: nativeText('login-title'), width: 760, height: 840, autoHideMenuBar: true,
     icon: brandIcon(),
@@ -1049,9 +1059,9 @@ if (locked) app.whenReady().then(async () => {
   ipcMain.handle('companion:get-last-report', (event) => trustedIpc(event) ? lastScanReport : null);
   ipcMain.handle('companion:get-discord-setup', (event) => trustedIpc(event) ? getDiscordSetup(ses) : null);
   ipcMain.handle('companion:complete-discord-setup', (event, selection) => trustedIpc(event) ? completeDiscordSetup(ses, selection) : { ok: false, error: 'Недопустимый источник запроса.' });
-  ipcMain.handle('companion:discord-login', (event) => {
+  ipcMain.handle('companion:discord-login', (event, options) => {
     if (!trustedIpc(event)) return false;
-    openLogin(ses);
+    openLogin(ses, { selectServer: options?.selectServer === true });
     return true;
   });
   ipcMain.handle('window:minimize', (event) => {
