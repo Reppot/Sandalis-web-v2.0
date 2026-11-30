@@ -1919,6 +1919,44 @@
    ]
   }
  },
+ "Model-8 “Kappa”": {
+  "amount": 5,
+  "seconds": 1000,
+  "resources": [
+   "Basic Materials",
+   "Heavy Explosive Powder"
+  ],
+  "totals": {
+   "3": [
+    192,
+    35
+   ],
+   "4": [
+    240,
+    44
+   ],
+   "5": [
+    280,
+    51
+   ],
+   "6": [
+    320,
+    58
+   ],
+   "7": [
+    360,
+    65
+   ],
+   "8": [
+    400,
+    72
+   ],
+   "9": [
+    440,
+    79
+   ]
+  }
+ },
  "Naval Buoy": {
   "amount": 5,
   "seconds": 1250,

@@ -7934,5 +7934,44 @@
    }
   },
   "sort": 211
+ },
+ {
+  "id": "factory-model-8-kappa",
+  "kind": "factory",
+  "name": "Model-8 “Kappa”",
+  "name_en": "Model-8 “Kappa”",
+  "item_code": "MiniDepthChargeAmmo",
+  "category": "vehicles",
+  "item_class": null,
+  "description": null,
+  "factions": [
+   "neutral",
+   "colonial",
+   "warden"
+  ],
+  "facilities": [
+   "mpf"
+  ],
+  "icon_url": "/api/v1/assets/items/MiniDepthChargeAmmo.png",
+  "output_quantity": 5,
+  "cost": {
+   "bmat": 80,
+   "hemat": 15
+  },
+  "data": {
+   "number_produced_bonus": null,
+   "is_teched": false,
+   "is_mpf_craftable": true,
+   "mpf": {
+    "seconds": 1000,
+    "amount": 5,
+    "cost": {
+     "bmat": 80,
+     "hemat": 15
+    },
+    "max_crates": 9
+   }
+  },
+  "sort": 212
  }
 ]

@@ -1749,8 +1749,8 @@
   "icon_url": "/api/v1/assets/items/BattleTankAAAmmo.png",
   "output_quantity": 1,
   "cost": {
-   "Construction Materials": 1,
-   "Heavy Explosive Powder": 1
+   "Construction Materials": 10,
+   "Heavy Explosive Powder": 25
   },
   "data": {
    "source": "Ammunition Factory",
@@ -1758,14 +1758,14 @@
    "inputs": [
     {
      "name": "Construction Materials",
-     "amount": 1,
+     "amount": 10,
      "unit": null,
      "code": "FacilityMaterials1",
      "icon_url": "/api/v1/assets/items/FacilityMaterials1.png"
     },
     {
      "name": "Heavy Explosive Powder",
-     "amount": 1,
+     "amount": 25,
      "unit": null,
      "code": "HeavyExplosive",
      "icon_url": "/api/v1/assets/items/HeavyExplosive.png",
@@ -1773,8 +1773,8 @@
     }
    ],
    "vehicle": null,
-   "power_mw": 0.0,
-   "seconds": 0.0,
+   "power_mw": 4,
+   "seconds": 25,
    "output_unit": null,
    "byproducts": [],
    "crate": false,
@@ -2667,6 +2667,59 @@
   "sort": 50
  },
  {
+  "id": "facility-air-to-surface-rocket-ammunition-factory",
+  "kind": "facility",
+  "name": "Air-to-Surface Rocket",
+  "name_en": "Air-to-Surface Rocket",
+  "item_code": "AircraftRocketAmmo",
+  "category": "ammunition-factory",
+  "item_class": null,
+  "description": null,
+  "factions": [
+   "warden"
+  ],
+  "facilities": [
+   "ammunition-factory"
+  ],
+  "icon_url": "/api/v1/assets/items/AircraftRocketAmmo.png",
+  "output_quantity": 4,
+  "cost": {
+   "Construction Materials": 4,
+   "Heavy Explosive Powder": 10
+  },
+  "data": {
+   "source": "Ammunition Factory",
+   "module": null,
+   "inputs": [
+    {
+     "name": "Construction Materials",
+     "amount": 4,
+     "unit": null,
+     "code": "FacilityMaterials1",
+     "icon_url": "/api/v1/assets/items/FacilityMaterials1.png"
+    },
+    {
+     "name": "Heavy Explosive Powder",
+     "amount": 10,
+     "unit": null,
+     "code": "HeavyExplosive",
+     "icon_url": "/api/v1/assets/items/HeavyExplosive.png",
+     "name_ru": "Тяжёлый порох"
+    }
+   ],
+   "vehicle": null,
+   "power_mw": 4,
+   "seconds": 25,
+   "output_unit": null,
+   "byproducts": [],
+   "crate": false,
+   "page": "Air-to-Surface Rocket",
+   "source_icon": "/api/v1/assets/items/facilities/ammunition-factory.png",
+   "source_ru": "Завод боеприпасов"
+  },
+  "sort": 51
+ },
+ {
   "id": "facility-anti-tank-sticky-bomb-infantry-kit-factory-small-arms-workshop",
   "kind": "facility",
   "name": "Anti-Tank Sticky Bomb",
@@ -2718,7 +2771,7 @@
    "source_ru": "Фабрика пехотного снаряжения",
    "name_ru": "Противотанковая липкая бомба"
   },
-  "sort": 51
+  "sort": 52
  },
  {
   "id": "facility-ap-rpg-infantry-kit-factory-heavy-munitions-foundry",
@@ -2772,7 +2825,7 @@
    "source_ru": "Фабрика пехотного снаряжения",
    "name_ru": "Бронебойный/РПГ"
   },
-  "sort": 52
+  "sort": 53
  },
  {
   "id": "facility-arc-rpg-infantry-kit-factory-heavy-munitions-foundry",
@@ -2826,7 +2879,7 @@
    "source_ru": "Фабрика пехотного снаряжения",
    "name_ru": "Бронебойный навесной/РПГ"
   },
-  "sort": 53
+  "sort": 54
  },
  {
   "id": "facility-armoured-fighting-tractor-garage",
@@ -2870,7 +2923,7 @@
    "source_icon": "/api/v1/assets/items/facilities/garage.png",
    "source_ru": "Гараж"
   },
-  "sort": 54
+  "sort": 55
  },
  {
   "id": "facility-assembly-materials-i-materials-factory-forge",
@@ -2922,7 +2975,7 @@
    "source_icon": "/api/v1/assets/items/facilities/materials-factory.png",
    "source_ru": "Фабрика материалов"
   },
-  "sort": 55
+  "sort": 56
  },
  {
   "id": "facility-assembly-materials-ii-materials-factory-forge",
@@ -2975,7 +3028,7 @@
    "source_icon": "/api/v1/assets/items/facilities/materials-factory.png",
    "source_ru": "Фабрика материалов"
   },
-  "sort": 56
+  "sort": 57
  },
  {
   "id": "facility-assembly-materials-iii-metalworks-factory-blast-furnace",
@@ -3027,7 +3080,7 @@
    "source_icon": "/api/v1/assets/items/facilities/metalworks-factory.png",
    "source_ru": "Металлургический завод"
   },
-  "sort": 57
+  "sort": 58
  },
  {
   "id": "facility-assembly-materials-iv-metalworks-factory-blast-furnace",
@@ -3080,7 +3133,7 @@
    "source_icon": "/api/v1/assets/items/facilities/metalworks-factory.png",
    "source_ru": "Металлургический завод"
   },
-  "sort": 58
+  "sort": 59
  },
  {
   "id": "facility-assembly-materials-v-metalworks-factory-engineering-station",
@@ -3148,7 +3201,7 @@
    "source_icon": "/api/v1/assets/items/facilities/metalworks-factory.png",
    "source_ru": "Металлургический завод"
   },
-  "sort": 59
+  "sort": 60
  },
  {
   "id": "facility-au-a150-taurine-rigger-small-assembly-station-field-station",
@@ -3192,7 +3245,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 60
+  "sort": 61
  },
  {
   "id": "facility-auster-s-harness-infantry-kit-factory-special-issue-fi-70a6eb3e",
@@ -3236,7 +3289,7 @@
    "source_icon": "/api/v1/assets/items/facilities/infantry-kit-factory.png",
    "source_ru": "Фабрика пехотного снаряжения"
   },
-  "sort": 61
+  "sort": 62
  },
  {
   "id": "facility-aviator-s-raiment-infantry-kit-factory-special-issue-f-bd65e8b0",
@@ -3280,7 +3333,7 @@
    "source_icon": "/api/v1/assets/items/facilities/infantry-kit-factory.png",
    "source_ru": "Фабрика пехотного снаряжения"
   },
-  "sort": 62
+  "sort": 63
  },
  {
   "id": "facility-b2-varsi-anti-tank-grenade-infantry-kit-factory-heavy--93920b39",
@@ -3333,7 +3386,7 @@
    "source_icon": "/api/v1/assets/items/facilities/infantry-kit-factory.png",
    "source_ru": "Фабрика пехотного снаряжения"
   },
-  "sort": 63
+  "sort": 64
  },
  {
   "id": "facility-balfour-falconer-250mm-garage",
@@ -3379,7 +3432,7 @@
    "source_ru": "Гараж",
    "name_ru": "Balfour Falconer 250-мм"
   },
-  "sort": 64
+  "sort": 65
  },
  {
   "id": "facility-balfour-rampart-68mm-small-assembly-station-field-station",
@@ -3432,7 +3485,7 @@
    "source_ru": "Малая сборочная станция",
    "name_ru": "Balfour Rampart 68-мм"
   },
-  "sort": 65
+  "sort": 66
  },
  {
   "id": "facility-balfour-stockade-75mm-small-assembly-station-weapons-platform",
@@ -3492,7 +3545,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 66
+  "sort": 67
  },
  {
   "id": "facility-balfour-wolfhound-40mm-garage",
@@ -3537,7 +3590,7 @@
    "source_icon": "/api/v1/assets/items/facilities/garage.png",
    "source_ru": "Гараж"
   },
-  "sort": 67
+  "sort": 68
  },
  {
   "id": "facility-barbed-wire-materials-factory-assembly-bay",
@@ -3590,7 +3643,7 @@
    "source_ru": "Фабрика материалов",
    "name_ru": "Колючая проволока"
   },
-  "sort": 68
+  "sort": 69
  },
  {
   "id": "facility-bellweather-by-vac-shipyard",
@@ -3635,7 +3688,7 @@
    "source_icon": "/api/v1/assets/items/facilities/shipyard.png",
    "source_ru": "Верфь"
   },
-  "sort": 69
+  "sort": 70
  },
  {
   "id": "facility-bf5-white-ash-flask-grenade-infantry-kit-factory-small-b8cf9dc5",
@@ -3689,7 +3742,7 @@
    "source_ru": "Фабрика пехотного снаряжения",
    "name_ru": "Граната BF5 White Ash Flask"
   },
-  "sort": 70
+  "sort": 71
  },
  {
   "id": "facility-blacksteele-dry-dock",
@@ -3742,7 +3795,7 @@
    "source_icon": "/api/v1/assets/items/facilities/dry-dock.png",
    "source_ru": "Сухой док"
   },
-  "sort": 71
+  "sort": 72
  },
  {
   "id": "facility-bms-aquatipper-shipyard",
@@ -3787,7 +3840,7 @@
    "source_icon": "/api/v1/assets/items/facilities/shipyard.png",
    "source_ru": "Верфь"
   },
-  "sort": 72
+  "sort": 73
  },
  {
   "id": "facility-bms-bluefin-dry-dock",
@@ -3840,7 +3893,7 @@
    "source_icon": "/api/v1/assets/items/facilities/dry-dock.png",
    "source_ru": "Сухой док"
   },
-  "sort": 73
+  "sort": 74
  },
  {
   "id": "facility-bms-bowhead-dry-dock",
@@ -3893,7 +3946,7 @@
    "source_icon": "/api/v1/assets/items/facilities/dry-dock.png",
    "source_ru": "Сухой док"
   },
-  "sort": 74
+  "sort": 75
  },
  {
   "id": "facility-bms-class-2-mobile-auto-crane-garage",
@@ -3939,7 +3992,7 @@
    "source_ru": "Гараж",
    "name_ru": "Мобильный автокран БМС 2 класса"
   },
-  "sort": 75
+  "sort": 76
  },
  {
   "id": "facility-bms-class-2-mobile-auto-crane-home-base",
@@ -3985,7 +4038,7 @@
    "source_ru": "Главная база",
    "name_ru": "Мобильный автокран БМС 2 класса"
   },
-  "sort": 76
+  "sort": 77
  },
  {
   "id": "facility-bms-fabricator-small-assembly-station-field-station",
@@ -4029,7 +4082,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 77
+  "sort": 78
  },
  {
   "id": "facility-bms-grouper-beach",
@@ -4074,7 +4127,7 @@
    "source_icon": null,
    "source_ru": "Пляж"
   },
-  "sort": 78
+  "sort": 79
  },
  {
   "id": "facility-bms-ironship-shipyard",
@@ -4119,7 +4172,7 @@
    "source_icon": "/api/v1/assets/items/facilities/shipyard.png",
    "source_ru": "Верфь"
   },
-  "sort": 79
+  "sort": 80
  },
  {
   "id": "facility-bms-longhook-dry-dock",
@@ -4172,7 +4225,7 @@
    "source_icon": "/api/v1/assets/items/facilities/dry-dock.png",
    "source_ru": "Сухой док"
   },
-  "sort": 80
+  "sort": 81
  },
  {
   "id": "facility-bms-overseer-sky-hauler-crane-railway-track",
@@ -4216,7 +4269,7 @@
    "source_icon": "/api/v1/assets/items/facilities/crane-railway-track.png",
    "source_ru": "Крановые рельсы"
   },
-  "sort": 81
+  "sort": 82
  },
  {
   "id": "facility-bms-packmule-flatbed-garage",
@@ -4262,7 +4315,7 @@
    "source_ru": "Гараж",
    "name_ru": "Бортовой грузовик BMS - Packmule"
   },
-  "sort": 82
+  "sort": 83
  },
  {
   "id": "facility-bms-scrap-hauler-small-assembly-station-field-station",
@@ -4314,7 +4367,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 83
+  "sort": 84
  },
  {
   "id": "facility-bms-stone-camel-small-assembly-station-field-station",
@@ -4358,7 +4411,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 84
+  "sort": 85
  },
  {
   "id": "facility-bms-universal-assembly-rig-garage",
@@ -4403,7 +4456,7 @@
    "source_icon": "/api/v1/assets/items/facilities/garage.png",
    "source_ru": "Гараж"
   },
-  "sort": 85
+  "sort": 86
  },
  {
   "id": "facility-bms-universal-assembly-rig-home-base",
@@ -4448,7 +4501,7 @@
    "source_icon": null,
    "source_ru": "Главная база"
   },
-  "sort": 86
+  "sort": 87
  },
  {
   "id": "facility-bms-black-bolt-large-assembly-station",
@@ -4508,7 +4561,7 @@
    "source_icon": "/api/v1/assets/items/facilities/large-assembly-station.png",
    "source_ru": "Большая сборочная станция"
   },
-  "sort": 87
+  "sort": 88
  },
  {
   "id": "facility-bms-bloodtender-large-assembly-station-train-assembly",
@@ -4584,7 +4637,7 @@
    "source_icon": "/api/v1/assets/items/facilities/large-assembly-station.png",
    "source_ru": "Большая сборочная станция"
   },
-  "sort": 88
+  "sort": 89
  },
  {
   "id": "facility-bms-holdout-large-assembly-station",
@@ -4644,7 +4697,7 @@
    "source_icon": "/api/v1/assets/items/facilities/large-assembly-station.png",
    "source_ru": "Большая сборочная станция"
   },
-  "sort": 89
+  "sort": 90
  },
  {
   "id": "facility-bms-linerunner-small-assembly-station",
@@ -4704,7 +4757,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 90
+  "sort": 91
  },
  {
   "id": "facility-bms-longrider-large-assembly-station",
@@ -4764,7 +4817,7 @@
    "source_icon": "/api/v1/assets/items/facilities/large-assembly-station.png",
    "source_ru": "Большая сборочная станция"
   },
-  "sort": 91
+  "sort": 92
  },
  {
   "id": "facility-bms-mineseeker-small-assembly-station",
@@ -4824,7 +4877,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 92
+  "sort": 93
  },
  {
   "id": "facility-bms-railtruck-small-assembly-station",
@@ -4884,7 +4937,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 93
+  "sort": 94
  },
  {
   "id": "facility-bms-roadhouse-large-assembly-station",
@@ -4944,7 +4997,7 @@
    "source_icon": "/api/v1/assets/items/facilities/large-assembly-station.png",
    "source_ru": "Большая сборочная станция"
   },
-  "sort": 94
+  "sort": 95
  },
  {
   "id": "facility-bms-rockhold-large-assembly-station",
@@ -5004,7 +5057,7 @@
    "source_icon": "/api/v1/assets/items/facilities/large-assembly-station.png",
    "source_ru": "Большая сборочная станция"
   },
-  "sort": 95
+  "sort": 96
  },
  {
   "id": "facility-bms-stowheel-small-assembly-station",
@@ -5064,7 +5117,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 96
+  "sort": 97
  },
  {
   "id": "facility-bms-tinderbox-small-assembly-station",
@@ -5124,7 +5177,59 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 97
+  "sort": 98
+ },
+ {
+  "id": "facility-bolt-of-zeus-infantry-kit-factory-special-issue-firear-9a6d05f1",
+  "kind": "facility",
+  "name": "Bolt of Zeus",
+  "name_en": "Bolt of Zeus",
+  "item_code": "ATRPGShortC",
+  "category": "infantry-kit-factory",
+  "item_class": "Special-Issue Firearms Assembly",
+  "description": null,
+  "factions": [
+   "colonial"
+  ],
+  "facilities": [
+   "infantry-kit-factory"
+  ],
+  "icon_url": "/api/v1/assets/items/ATRPGShortC.png",
+  "output_quantity": 1,
+  "cost": {
+   "Processed Construction Materials": 10,
+   "Assembly Materials III": 5
+  },
+  "data": {
+   "source": "Infantry Kit Factory",
+   "module": "Special-Issue Firearms Assembly",
+   "inputs": [
+    {
+     "name": "Processed Construction Materials",
+     "amount": 10,
+     "unit": null,
+     "code": "FacilityMaterials2",
+     "icon_url": "/api/v1/assets/items/FacilityMaterials2.png"
+    },
+    {
+     "name": "Assembly Materials III",
+     "amount": 5,
+     "unit": null,
+     "code": "FacilityMaterials6",
+     "icon_url": "/api/v1/assets/items/FacilityMaterials6.png"
+    }
+   ],
+   "vehicle": null,
+   "power_mw": 12,
+   "seconds": 3600,
+   "output_unit": null,
+   "byproducts": [],
+   "crate": true,
+   "page": "Bolt of Zeus",
+   "source_icon": "/api/v1/assets/items/facilities/infantry-kit-factory.png",
+   "source_ru": "Фабрика пехотного снаряжения"
+  },
+  "sort": 99
  },
  {
   "id": "facility-booker-greyhound-model-910-infantry-kit-factory-specia-22cce3af",
@@ -5176,7 +5281,7 @@
    "source_icon": "/api/v1/assets/items/facilities/infantry-kit-factory.png",
    "source_ru": "Фабрика пехотного снаряжения"
   },
-  "sort": 98
+  "sort": 100
  },
  {
   "id": "facility-callahan-dry-dock",
@@ -5237,7 +5342,7 @@
    "source_icon": "/api/v1/assets/items/facilities/dry-dock.png",
    "source_ru": "Сухой док"
   },
-  "sort": 99
+  "sort": 101
  },
  {
   "id": "facility-caoivish-parka-infantry-kit-factory",
@@ -5282,7 +5387,7 @@
    "source_ru": "Фабрика пехотного снаряжения",
    "name_ru": "Парка Caoivish"
   },
-  "sort": 100
+  "sort": 102
  },
  {
   "id": "facility-clancy-raca-m4-infantry-kit-factory-special-issue-fire-c6bb1036",
@@ -5334,7 +5439,7 @@
    "source_icon": "/api/v1/assets/items/facilities/infantry-kit-factory.png",
    "source_ru": "Фабрика пехотного снаряжения"
   },
-  "sort": 101
+  "sort": 103
  },
  {
   "id": "facility-cloudrunner-s-vesture-infantry-kit-factory-special-iss-acd1da3c",
@@ -5378,7 +5483,7 @@
    "source_icon": "/api/v1/assets/items/facilities/infantry-kit-factory.png",
    "source_ru": "Фабрика пехотного снаряжения"
   },
-  "sort": 102
+  "sort": 104
  },
  {
   "id": "facility-cnute-cliffwrest-small-assembly-station-field-station",
@@ -5422,7 +5527,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 103
+  "sort": 105
  },
  {
   "id": "facility-coke-coal-refinery-advanced-coal-liquefier",
@@ -5483,7 +5588,7 @@
    "source_icon": "/api/v1/assets/items/facilities/coal-refinery.png",
    "source_ru": "Угольный завод"
   },
-  "sort": 104
+  "sort": 106
  },
  {
   "id": "facility-coke-coal-refinery-coke-furnace",
@@ -5535,7 +5640,7 @@
    "source_icon": "/api/v1/assets/items/facilities/coal-refinery.png",
    "source_ru": "Угольный завод"
   },
-  "sort": 105
+  "sort": 107
  },
  {
   "id": "facility-coke-coal-refinery",
@@ -5579,7 +5684,7 @@
    "source_icon": "/api/v1/assets/items/facilities/coal-refinery.png",
    "source_ru": "Угольный завод"
   },
-  "sort": 106
+  "sort": 108
  },
  {
   "id": "facility-collins-cannon-68mm-garage",
@@ -5625,7 +5730,7 @@
    "source_ru": "Гараж",
    "name_ru": "Collins орудие 68-мм"
   },
-  "sort": 107
+  "sort": 109
  },
  {
   "id": "facility-colonial-aircraft-engine-large-aircraft-maintenance-fa-8149b994",
@@ -5677,7 +5782,7 @@
    "source_icon": "/api/v1/assets/items/facilities/aircraft-maintenance-factory.png",
    "source_ru": "Завод обслуживания авиации"
   },
-  "sort": 108
+  "sort": 110
  },
  {
   "id": "facility-colonial-aircraft-engine-large-aircraft-maintenance-fa-8149b994-2",
@@ -5729,7 +5834,7 @@
    "source_icon": "/api/v1/assets/items/facilities/aircraft-maintenance-factory.png",
    "source_ru": "Завод обслуживания авиации"
   },
-  "sort": 109
+  "sort": 111
  },
  {
   "id": "facility-colonial-aircraft-engine-small-aircraft-maintenance-factory",
@@ -5781,7 +5886,7 @@
    "source_icon": "/api/v1/assets/items/facilities/aircraft-maintenance-factory.png",
    "source_ru": "Завод обслуживания авиации"
   },
-  "sort": 110
+  "sort": 112
  },
  {
   "id": "facility-colonial-aircraft-engine-small-aircraft-maintenance-factory-2",
@@ -5833,7 +5938,7 @@
    "source_icon": "/api/v1/assets/items/facilities/aircraft-maintenance-factory.png",
    "source_ru": "Завод обслуживания авиации"
   },
-  "sort": 111
+  "sort": 113
  },
  {
   "id": "facility-colonial-aircraft-mechanical-parts-large-aircraft-main-85d23fbd",
@@ -5885,7 +5990,7 @@
    "source_icon": "/api/v1/assets/items/facilities/aircraft-maintenance-factory.png",
    "source_ru": "Завод обслуживания авиации"
   },
-  "sort": 112
+  "sort": 114
  },
  {
   "id": "facility-colonial-aircraft-mechanical-parts-large-aircraft-main-85d23fbd-2",
@@ -5937,7 +6042,7 @@
    "source_icon": "/api/v1/assets/items/facilities/aircraft-maintenance-factory.png",
    "source_ru": "Завод обслуживания авиации"
   },
-  "sort": 113
+  "sort": 115
  },
  {
   "id": "facility-colonial-aircraft-mechanical-parts-small-aircraft-main-d49988f5",
@@ -5989,7 +6094,7 @@
    "source_icon": "/api/v1/assets/items/facilities/aircraft-maintenance-factory.png",
    "source_ru": "Завод обслуживания авиации"
   },
-  "sort": 114
+  "sort": 116
  },
  {
   "id": "facility-colonial-aircraft-mechanical-parts-small-aircraft-main-d49988f5-2",
@@ -6041,7 +6146,7 @@
    "source_icon": "/api/v1/assets/items/facilities/aircraft-maintenance-factory.png",
    "source_ru": "Завод обслуживания авиации"
   },
-  "sort": 115
+  "sort": 117
  },
  {
   "id": "facility-components-metalworks-factory-recycler",
@@ -6085,7 +6190,7 @@
    "source_icon": "/api/v1/assets/items/facilities/metalworks-factory.png",
    "source_ru": "Металлургический завод"
   },
-  "sort": 116
+  "sort": 118
  },
  {
   "id": "facility-concrete-materials-coal-refinery-advanced-coal-liquefier",
@@ -6153,7 +6258,7 @@
    "source_icon": "/api/v1/assets/items/facilities/coal-refinery.png",
    "source_ru": "Угольный завод"
   },
-  "sort": 117
+  "sort": 119
  },
  {
   "id": "facility-concrete-materials-coal-refinery-coal-liquefier",
@@ -6221,7 +6326,7 @@
    "source_icon": "/api/v1/assets/items/facilities/coal-refinery.png",
    "source_ru": "Угольный завод"
   },
-  "sort": 118
+  "sort": 120
  },
  {
   "id": "facility-concrete-materials-concrete-mixer",
@@ -6265,7 +6370,7 @@
    "source_icon": "/api/v1/assets/items/facilities/concrete-mixer.png",
    "source_ru": "Бетономешалка"
   },
-  "sort": 119
+  "sort": 121
  },
  {
   "id": "facility-concrete-mixer-construction-yard",
@@ -6310,7 +6415,7 @@
    "source_icon": "/api/v1/assets/items/facilities/construction-yard.jpg",
    "source_ru": "Строительная площадка"
   },
-  "sort": 120
+  "sort": 122
  },
  {
   "id": "facility-conqueror-dry-dock",
@@ -6363,7 +6468,7 @@
    "source_icon": "/api/v1/assets/items/facilities/dry-dock.png",
    "source_ru": "Сухой док"
   },
-  "sort": 121
+  "sort": 123
  },
  {
   "id": "facility-construction-equipment-construction-yard",
@@ -6409,7 +6514,7 @@
    "source_ru": "Строительная площадка",
    "name_ru": "Строительное оборудование"
   },
-  "sort": 122
+  "sort": 124
  },
  {
   "id": "facility-construction-materials-materials-factory-metal-press",
@@ -6462,7 +6567,7 @@
    "source_icon": "/api/v1/assets/items/facilities/materials-factory.png",
    "source_ru": "Фабрика материалов"
   },
-  "sort": 123
+  "sort": 125
  },
  {
   "id": "facility-construction-materials-materials-factory",
@@ -6506,7 +6611,7 @@
    "source_icon": "/api/v1/assets/items/facilities/materials-factory.png",
    "source_ru": "Фабрика материалов"
   },
-  "sort": 124
+  "sort": 126
  },
  {
   "id": "facility-construction-materials-materials-factory-smelter",
@@ -6558,7 +6663,7 @@
    "source_icon": "/api/v1/assets/items/facilities/materials-factory.png",
    "source_ru": "Фабрика материалов"
   },
-  "sort": 125
+  "sort": 127
  },
  {
   "id": "facility-construction-parts-small-assembly-station-advanced-str-54f3d242",
@@ -6618,7 +6723,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 126
+  "sort": 128
  },
  {
   "id": "facility-crow-s-foot-mine-ammunition-factory",
@@ -6671,7 +6776,7 @@
    "source_icon": "/api/v1/assets/items/facilities/ammunition-factory.png",
    "source_ru": "Завод боеприпасов"
   },
-  "sort": 127
+  "sort": 129
  },
  {
   "id": "facility-cullen-predator-mk-iii-large-assembly-station-heavy-ta-83161de0",
@@ -6747,7 +6852,7 @@
    "source_icon": "/api/v1/assets/items/facilities/large-assembly-station.png",
    "source_ru": "Большая сборочная станция"
   },
-  "sort": 128
+  "sort": 130
  },
  {
   "id": "facility-cutler-foebreaker-ammunition-factory-tripod-factory",
@@ -6791,7 +6896,7 @@
    "source_icon": "/api/v1/assets/items/facilities/ammunition-factory.png",
    "source_ru": "Завод боеприпасов"
   },
-  "sort": 129
+  "sort": 131
  },
  {
   "id": "facility-dae-1b-2-serra-construction-yard",
@@ -6836,7 +6941,7 @@
    "source_icon": "/api/v1/assets/items/facilities/construction-yard.jpg",
    "source_ru": "Строительная площадка"
   },
-  "sort": 130
+  "sort": 132
  },
  {
   "id": "facility-dae-1o-3-polybolos-construction-yard",
@@ -6881,7 +6986,7 @@
    "source_icon": "/api/v1/assets/items/facilities/construction-yard.jpg",
    "source_ru": "Строительная площадка"
   },
-  "sort": 131
+  "sort": 133
  },
  {
   "id": "facility-dae-2a-1-ruptura-small-assembly-station-tank-factory",
@@ -6941,7 +7046,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 132
+  "sort": 134
  },
  {
   "id": "facility-dae-3b-2-hades-net-small-assembly-station-battery-line",
@@ -7001,7 +7106,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 133
+  "sort": 135
  },
  {
   "id": "facility-dae-5b-zeal-construction-yard",
@@ -7046,7 +7151,7 @@
    "source_icon": "/api/v1/assets/items/facilities/construction-yard.jpg",
    "source_ru": "Строительная площадка"
   },
-  "sort": 134
+  "sort": 136
  },
  {
   "id": "facility-dae-5b-zeal-small-assembly-station-battery-line",
@@ -7106,7 +7211,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 135
+  "sort": 137
  },
  {
   "id": "facility-daimon-ak-5-harpy-large-assembly-station-aircraft-assembly",
@@ -7174,7 +7279,7 @@
    "source_icon": "/api/v1/assets/items/facilities/large-assembly-station.png",
    "source_ru": "Большая сборочная станция"
   },
-  "sort": 136
+  "sort": 138
  },
  {
   "id": "facility-daimon-eo-1-siren-large-assembly-station-aircraft-assembly",
@@ -7250,7 +7355,7 @@
    "source_icon": "/api/v1/assets/items/facilities/large-assembly-station.png",
    "source_ru": "Большая сборочная станция"
   },
-  "sort": 137
+  "sort": 139
  },
  {
   "id": "facility-das-krokodil-by-vac-shipyard",
@@ -7295,7 +7400,7 @@
    "source_icon": "/api/v1/assets/items/facilities/shipyard.png",
    "source_ru": "Верфь"
   },
-  "sort": 138
+  "sort": 140
  },
  {
   "id": "facility-daucus-isg-iii-ammunition-factory-tripod-factory",
@@ -7339,7 +7444,7 @@
    "source_icon": "/api/v1/assets/items/facilities/ammunition-factory.png",
    "source_ru": "Завод боеприпасов"
   },
-  "sort": 139
+  "sort": 141
  },
  {
   "id": "facility-devitt-ironhide-mk-iv-small-assembly-station-tank-factory",
@@ -7399,7 +7504,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 140
+  "sort": 142
  },
  {
   "id": "facility-devitt-mk-iii-garage",
@@ -7444,7 +7549,7 @@
    "source_icon": "/api/v1/assets/items/facilities/garage.png",
    "source_ru": "Гараж"
   },
-  "sort": 141
+  "sort": 143
  },
  {
   "id": "facility-devitt-caine-mk-iv-mmr-small-assembly-station-tank-factory",
@@ -7504,7 +7609,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 142
+  "sort": 144
  },
  {
   "id": "facility-drummond-100a-garage",
@@ -7549,7 +7654,7 @@
    "source_icon": "/api/v1/assets/items/facilities/garage.png",
    "source_ru": "Гараж"
   },
-  "sort": 143
+  "sort": 145
  },
  {
   "id": "facility-drummond-loscann-55c-small-assembly-station-motor-pool",
@@ -7601,7 +7706,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 144
+  "sort": 146
  },
  {
   "id": "facility-drummond-spitfire-100d-small-assembly-station-motor-pool",
@@ -7653,7 +7758,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 145
+  "sort": 147
  },
  {
   "id": "facility-duncan-s-coin-14-5mm-small-assembly-station-motor-pool",
@@ -7705,7 +7810,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 146
+  "sort": 148
  },
  {
   "id": "facility-dunne-caravaner-2f-garage",
@@ -7750,7 +7855,7 @@
    "source_icon": "/api/v1/assets/items/facilities/garage.png",
    "source_ru": "Гараж"
   },
-  "sort": 147
+  "sort": 149
  },
  {
   "id": "facility-dunne-dousing-engine-3r-small-assembly-station",
@@ -7802,7 +7907,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 148
+  "sort": 150
  },
  {
   "id": "facility-dunne-fuelrunner-2d-garage",
@@ -7847,7 +7952,7 @@
    "source_icon": "/api/v1/assets/items/facilities/garage.png",
    "source_ru": "Гараж"
   },
-  "sort": 149
+  "sort": 151
  },
  {
   "id": "facility-dunne-landrunner-12c-small-assembly-station",
@@ -7891,7 +7996,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 150
+  "sort": 152
  },
  {
   "id": "facility-dunne-leatherback-2a-small-assembly-station",
@@ -7935,7 +8040,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 151
+  "sort": 153
  },
  {
   "id": "facility-dunne-loadlugger-3c-garage",
@@ -7981,7 +8086,7 @@
    "source_ru": "Гараж",
    "name_ru": "Самосвал Dunne Loadlugger 3c"
   },
-  "sort": 152
+  "sort": 154
  },
  {
   "id": "facility-dunne-responder-3e-garage",
@@ -8026,7 +8131,7 @@
    "source_icon": "/api/v1/assets/items/facilities/garage.png",
    "source_ru": "Гараж"
   },
-  "sort": 153
+  "sort": 155
  },
  {
   "id": "facility-dunne-transport-garage",
@@ -8071,7 +8176,7 @@
    "source_icon": "/api/v1/assets/items/facilities/garage.png",
    "source_ru": "Гараж"
   },
-  "sort": 154
+  "sort": 156
  },
  {
   "id": "facility-e680-s-rudder-lock-ammunition-factory",
@@ -8124,7 +8229,7 @@
    "source_icon": "/api/v1/assets/items/facilities/ammunition-factory.png",
    "source_ru": "Завод боеприпасов"
   },
-  "sort": 155
+  "sort": 157
  },
  {
   "id": "facility-e681-b-hullbreaker-mine-ammunition-factory",
@@ -8168,7 +8273,7 @@
    "source_icon": "/api/v1/assets/items/facilities/ammunition-factory.png",
    "source_ru": "Завод боеприпасов"
   },
-  "sort": 156
+  "sort": 158
  },
  {
   "id": "facility-enriched-oil-offshore-platform",
@@ -8212,7 +8317,7 @@
    "source_icon": "/api/v1/assets/items/facilities/offshore-platform.png",
    "source_ru": "Морская платформа"
   },
-  "sort": 157
+  "sort": 159
  },
  {
   "id": "facility-enriched-oil-oil-refinery-petrochemical-plant",
@@ -8265,7 +8370,7 @@
    "source_icon": "/api/v1/assets/items/facilities/oil-refinery.png",
    "source_ru": "Нефтеперерабатывающий завод"
   },
-  "sort": 158
+  "sort": 160
  },
  {
   "id": "facility-fabri-rucksack-infantry-kit-factory",
@@ -8309,7 +8414,7 @@
    "source_icon": "/api/v1/assets/items/facilities/infantry-kit-factory.png",
    "source_ru": "Фабрика пехотного снаряжения"
   },
-  "sort": 159
+  "sort": 161
  },
  {
   "id": "facility-faden-co-augur-relay-bike-small-assembly-station-field-station",
@@ -8361,7 +8466,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 160
+  "sort": 162
  },
  {
   "id": "facility-flame-ammo-ammunition-factory",
@@ -8415,7 +8520,7 @@
    "source_ru": "Завод боеприпасов",
    "name_ru": "Огнемётное топливо"
   },
-  "sort": 161
+  "sort": 163
  },
  {
   "id": "facility-flare-mortar-shell-infantry-kit-factory-small-arms-workshop",
@@ -8469,7 +8574,7 @@
    "source_ru": "Фабрика пехотного снаряжения",
    "name_ru": "Осветительный Минометный Снаряд"
   },
-  "sort": 162
+  "sort": 164
  },
  {
   "id": "facility-flood-juggernaut-mk-vii-large-assembly-station-heavy-t-5ce1fba0",
@@ -8537,7 +8642,7 @@
    "source_icon": "/api/v1/assets/items/facilities/large-assembly-station.png",
    "source_ru": "Большая сборочная станция"
   },
-  "sort": 163
+  "sort": 165
  },
  {
   "id": "facility-flood-mk-i-large-assembly-station-heavy-tank-assembly",
@@ -8605,7 +8710,7 @@
    "source_icon": "/api/v1/assets/items/facilities/large-assembly-station.png",
    "source_ru": "Большая сборочная станция"
   },
-  "sort": 164
+  "sort": 166
  },
  {
   "id": "facility-flood-mk-ix-stain-large-assembly-station-heavy-tank-assembly",
@@ -8673,7 +8778,7 @@
    "source_icon": "/api/v1/assets/items/facilities/large-assembly-station.png",
    "source_ru": "Большая сборочная станция"
   },
-  "sort": 165
+  "sort": 167
  },
  {
   "id": "facility-flood-veilcleave-mk-x-large-assembly-station-heavy-tan-9a3b4218",
@@ -8741,7 +8846,7 @@
    "source_icon": "/api/v1/assets/items/facilities/large-assembly-station.png",
    "source_ru": "Большая сборочная станция"
   },
-  "sort": 166
+  "sort": 168
  },
  {
   "id": "facility-g40-sagittarii-garage",
@@ -8786,7 +8891,7 @@
    "source_icon": "/api/v1/assets/items/facilities/garage.png",
    "source_ru": "Гараж"
   },
-  "sort": 167
+  "sort": 169
  },
  {
   "id": "facility-ga6-cestus-small-assembly-station-motor-pool",
@@ -8838,7 +8943,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 168
+  "sort": 170
  },
  {
   "id": "facility-gallagher-brigand-mk-i-garage",
@@ -8883,7 +8988,7 @@
    "source_icon": "/api/v1/assets/items/facilities/garage.png",
    "source_ru": "Гараж"
   },
-  "sort": 169
+  "sort": 171
  },
  {
   "id": "facility-gallagher-highwayman-mk-iii-small-assembly-station-tank-factory",
@@ -8943,7 +9048,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 170
+  "sort": 172
  },
  {
   "id": "facility-gallagher-outlaw-mk-ii-small-assembly-station-tank-factory",
@@ -9003,7 +9108,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 171
+  "sort": 173
  },
  {
   "id": "facility-gallagher-thornfall-mk-vi-small-assembly-station-weapo-a4c788a1",
@@ -9071,7 +9176,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 172
+  "sort": 174
  },
  {
   "id": "facility-gentleman-s-peacoat-infantry-kit-factory",
@@ -9115,7 +9220,7 @@
    "source_icon": "/api/v1/assets/items/facilities/infantry-kit-factory.png",
    "source_ru": "Фабрика пехотного снаряжения"
   },
-  "sort": 173
+  "sort": 175
  },
  {
   "id": "facility-gravel-concrete-mixer",
@@ -9160,7 +9265,7 @@
    "source_ru": "Бетономешалка",
    "name_ru": "Гравий"
   },
-  "sort": 174
+  "sort": 176
  },
  {
   "id": "facility-gravel-concrete-mixer-2",
@@ -9205,7 +9310,7 @@
    "source_ru": "Бетономешалка",
    "name_ru": "Гравий"
   },
-  "sort": 175
+  "sort": 177
  },
  {
   "id": "facility-grenadier-s-baldric-infantry-kit-factory",
@@ -9249,7 +9354,7 @@
    "source_icon": "/api/v1/assets/items/facilities/infantry-kit-factory.png",
    "source_ru": "Фабрика пехотного снаряжения"
   },
-  "sort": 176
+  "sort": 178
  },
  {
   "id": "facility-gunner-s-breastplate-infantry-kit-factory",
@@ -9294,7 +9399,7 @@
    "source_ru": "Фабрика пехотного снаряжения",
    "name_ru": "Стальная кираса"
   },
-  "sort": 177
+  "sort": 179
  },
  {
   "id": "facility-h-10-pelekys-small-assembly-station-tank-factory",
@@ -9354,7 +9459,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 178
+  "sort": 180
  },
  {
   "id": "facility-h-19-vulcan-small-assembly-station-tank-factory",
@@ -9414,7 +9519,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 179
+  "sort": 181
  },
  {
   "id": "facility-h-5-hatchet-garage",
@@ -9459,7 +9564,7 @@
    "source_icon": "/api/v1/assets/items/facilities/garage.png",
    "source_ru": "Гараж"
   },
-  "sort": 180
+  "sort": 182
  },
  {
   "id": "facility-h-8-kranesca-small-assembly-station-tank-factory",
@@ -9519,7 +9624,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 181
+  "sort": 183
  },
  {
   "id": "facility-ha-1-sagaris-garage",
@@ -9564,7 +9669,7 @@
    "source_icon": "/api/v1/assets/items/facilities/garage.png",
    "source_ru": "Гараж"
   },
-  "sort": 182
+  "sort": 184
  },
  {
   "id": "facility-hc-2-scorpion-garage",
@@ -9609,7 +9714,7 @@
    "source_icon": "/api/v1/assets/items/facilities/garage.png",
    "source_ru": "Гараж"
   },
-  "sort": 183
+  "sort": 185
  },
  {
   "id": "facility-hc-7-ballista-small-assembly-station-tank-factory",
@@ -9661,7 +9766,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 184
+  "sort": 186
  },
  {
   "id": "facility-heavy-oil-oil-refinery-cracking-unit",
@@ -9706,7 +9811,7 @@
    "source_ru": "Нефтеперерабатывающий завод",
    "name_ru": "Тяжелое топливо"
   },
-  "sort": 185
+  "sort": 187
  },
  {
   "id": "facility-heavy-topcoat-infantry-kit-factory",
@@ -9750,7 +9855,7 @@
    "source_icon": "/api/v1/assets/items/facilities/infantry-kit-factory.png",
    "source_ru": "Фабрика пехотного снаряжения"
   },
-  "sort": 186
+  "sort": 188
  },
  {
   "id": "facility-hh-a-javelin-garage",
@@ -9795,7 +9900,7 @@
    "source_icon": "/api/v1/assets/items/facilities/garage.png",
    "source_ru": "Гараж"
   },
-  "sort": 187
+  "sort": 189
  },
  {
   "id": "facility-hh-b-hoplite-small-assembly-station-battery-line",
@@ -9847,7 +9952,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 188
+  "sort": 190
  },
  {
   "id": "facility-hh-d-peltast-small-assembly-station-battery-line",
@@ -9907,7 +10012,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 189
+  "sort": 191
  },
  {
   "id": "facility-hodari-shipyard",
@@ -9952,7 +10057,7 @@
    "source_icon": "/api/v1/assets/items/facilities/shipyard.png",
    "source_ru": "Верфь"
   },
-  "sort": 190
+  "sort": 192
  },
  {
   "id": "facility-huber-exalt-150mm-construction-yard",
@@ -9997,7 +10102,7 @@
    "source_icon": "/api/v1/assets/items/facilities/construction-yard.jpg",
    "source_ru": "Строительная площадка"
   },
-  "sort": 191
+  "sort": 193
  },
  {
   "id": "facility-huber-lariat-120mm-construction-yard",
@@ -10043,7 +10148,7 @@
    "source_ru": "Строительная площадка",
    "name_ru": "Huber Lariat 120мм"
   },
-  "sort": 192
+  "sort": 194
  },
  {
   "id": "facility-huber-starbreaker-94-5mm-small-assembly-station-tank-factory",
@@ -10103,7 +10208,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 193
+  "sort": 195
  },
  {
   "id": "facility-ignifist-30-infantry-kit-factory-small-arms-workshop",
@@ -10156,7 +10261,7 @@
    "source_icon": "/api/v1/assets/items/facilities/infantry-kit-factory.png",
    "source_ru": "Фабрика пехотного снаряжения"
   },
-  "sort": 194
+  "sort": 196
  },
  {
   "id": "facility-incendiary-mortar-shell-infantry-kit-factory-special-i-67c2cbec",
@@ -10210,7 +10315,7 @@
    "source_ru": "Фабрика пехотного снаряжения",
    "name_ru": "Зажигательный минометный снаряд"
   },
-  "sort": 195
+  "sort": 197
  },
  {
   "id": "facility-intelligence-center-large-structure-foundation",
@@ -10270,7 +10375,7 @@
    "source_icon": "/api/v1/assets/items/facilities/large-structure-foundation.png",
    "source_ru": "Фундамент крупного сооружения"
   },
-  "sort": 196
+  "sort": 198
  },
  {
   "id": "facility-intelligence-center-parts-small-assembly-station-advan-01867888",
@@ -10330,7 +10435,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 197
+  "sort": 199
  },
  {
   "id": "facility-interceptor-pa-12-base-ship",
@@ -10375,7 +10480,7 @@
    "source_icon": "/api/v1/assets/items/facilities/base-ship.png",
    "source_ru": "Корабль-база"
   },
-  "sort": 198
+  "sort": 200
  },
  {
   "id": "facility-k-81e-sombre-shipyard",
@@ -10420,7 +10525,7 @@
    "source_icon": "/api/v1/assets/items/facilities/shipyard.png",
    "source_ru": "Верфь"
   },
-  "sort": 199
+  "sort": 201
  },
  {
   "id": "facility-kb-12-oracle-small-assembly-station-field-station",
@@ -10472,7 +10577,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 200
+  "sort": 202
  },
  {
   "id": "facility-king-gallant-mk-ii-small-assembly-station-field-station",
@@ -10524,7 +10629,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 201
+  "sort": 203
  },
  {
   "id": "facility-king-jester-mk-i-1-small-assembly-station-battery-line",
@@ -10584,7 +10689,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 202
+  "sort": 204
  },
  {
   "id": "facility-king-spire-mk-i-garage",
@@ -10629,7 +10734,7 @@
    "source_icon": "/api/v1/assets/items/facilities/garage.png",
    "source_ru": "Гараж"
   },
-  "sort": 203
+  "sort": 205
  },
  {
   "id": "facility-kivela-power-wheel-80-1-garage",
@@ -10674,7 +10779,7 @@
    "source_icon": "/api/v1/assets/items/facilities/garage.png",
    "source_ru": "Гараж"
   },
-  "sort": 204
+  "sort": 206
  },
  {
   "id": "facility-krr3-792-auger-infantry-kit-factory-special-issue-fire-c2096b00",
@@ -10726,7 +10831,7 @@
    "source_icon": "/api/v1/assets/items/facilities/infantry-kit-factory.png",
    "source_ru": "Фабрика пехотного снаряжения"
   },
-  "sort": 205
+  "sort": 207
  },
  {
   "id": "facility-lamentum-mm-iv-ammunition-factory-tripod-factory",
@@ -10770,7 +10875,7 @@
    "source_icon": "/api/v1/assets/items/facilities/ammunition-factory.png",
    "source_ru": "Завод боеприпасов"
   },
-  "sort": 206
+  "sort": 208
  },
  {
   "id": "facility-lance-25-hasta-large-assembly-station-heavy-tank-assembly",
@@ -10838,7 +10943,7 @@
    "source_icon": "/api/v1/assets/items/facilities/large-assembly-station.png",
    "source_ru": "Большая сборочная станция"
   },
-  "sort": 207
+  "sort": 209
  },
  {
   "id": "facility-lance-36-large-assembly-station-heavy-tank-assembly",
@@ -10906,7 +11011,7 @@
    "source_icon": "/api/v1/assets/items/facilities/large-assembly-station.png",
    "source_ru": "Большая сборочная станция"
   },
-  "sort": 208
+  "sort": 210
  },
  {
   "id": "facility-lance-46-sarissa-large-assembly-station-heavy-tank-assembly",
@@ -10974,7 +11079,7 @@
    "source_icon": "/api/v1/assets/items/facilities/large-assembly-station.png",
    "source_ru": "Большая сборочная станция"
   },
-  "sort": 209
+  "sort": 211
  },
  {
   "id": "facility-lance-50-lampades-large-assembly-station-heavy-tank-assembly",
@@ -11042,7 +11147,7 @@
    "source_icon": "/api/v1/assets/items/facilities/large-assembly-station.png",
    "source_ru": "Большая сборочная станция"
   },
-  "sort": 210
+  "sort": 212
  },
  {
   "id": "facility-leary-aa-70-bolas-construction-yard",
@@ -11087,7 +11192,7 @@
    "source_icon": "/api/v1/assets/items/facilities/construction-yard.jpg",
    "source_ru": "Строительная площадка"
   },
-  "sort": 211
+  "sort": 213
  },
  {
   "id": "facility-leary-aa-70-bolas-small-assembly-station-battery-line",
@@ -11147,7 +11252,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 212
+  "sort": 214
  },
  {
   "id": "facility-leary-shellbore-68mm-construction-yard",
@@ -11193,7 +11298,7 @@
    "source_ru": "Строительная площадка",
    "name_ru": "Leary Shellbore 68-мм"
   },
-  "sort": 213
+  "sort": 215
  },
  {
   "id": "facility-leary-snare-trap-20-construction-yard",
@@ -11238,7 +11343,7 @@
    "source_icon": "/api/v1/assets/items/facilities/construction-yard.jpg",
    "source_ru": "Строительная площадка"
   },
-  "sort": 214
+  "sort": 216
  },
  {
   "id": "facility-legion-vexillum-ammunition-factory-tripod-factory",
@@ -11290,7 +11395,7 @@
    "source_icon": "/api/v1/assets/items/facilities/ammunition-factory.png",
    "source_ru": "Завод боеприпасов"
   },
-  "sort": 215
+  "sort": 217
  },
  {
   "id": "facility-legionary-s-oilcoat-infantry-kit-factory",
@@ -11334,7 +11439,7 @@
    "source_icon": "/api/v1/assets/items/facilities/infantry-kit-factory.png",
    "source_ru": "Фабрика пехотного снаряжения"
   },
-  "sort": 216
+  "sort": 218
  },
  {
   "id": "facility-liquid-container-construction-yard",
@@ -11380,7 +11485,7 @@
    "source_ru": "Строительная площадка",
    "name_ru": "Жидкостный контейнер"
   },
-  "sort": 217
+  "sort": 219
  },
  {
   "id": "facility-lodesman-s-lorica-infantry-kit-factory-special-issue-f-e2b60aee",
@@ -11424,7 +11529,7 @@
    "source_icon": "/api/v1/assets/items/facilities/infantry-kit-factory.png",
    "source_ru": "Фабрика пехотного снаряжения"
   },
-  "sort": 218
+  "sort": 220
  },
  {
   "id": "facility-luminary-mk-ii-harbinger-large-assembly-station-aircra-6136b69a",
@@ -11492,7 +11597,7 @@
    "source_icon": "/api/v1/assets/items/facilities/large-assembly-station.png",
    "source_ru": "Большая сборочная станция"
   },
-  "sort": 219
+  "sort": 221
  },
  {
   "id": "facility-luminary-mk-iv-herald-aircraft-hangar",
@@ -11537,7 +11642,7 @@
    "source_icon": "/api/v1/assets/items/facilities/aircraft-hangar.png",
    "source_ru": "Авиационный ангар"
   },
-  "sort": 220
+  "sort": 222
  },
  {
   "id": "facility-luminary-mk-vi-emissary-aircraft-hangar",
@@ -11582,7 +11687,7 @@
    "source_icon": "/api/v1/assets/items/facilities/aircraft-hangar.png",
    "source_ru": "Авиационный ангар"
   },
-  "sort": 221
+  "sort": 223
  },
  {
   "id": "facility-m925-austringer-man-o-war-large-assembly-station-aircr-a93ed0d4",
@@ -11658,7 +11763,7 @@
    "source_icon": "/api/v1/assets/items/facilities/large-assembly-station.png",
    "source_ru": "Большая сборочная станция"
   },
-  "sort": 222
+  "sort": 224
  },
  {
   "id": "facility-macconmara-shorerunner-base-ship",
@@ -11703,7 +11808,7 @@
    "source_icon": "/api/v1/assets/items/facilities/base-ship.png",
    "source_ru": "Корабль-база"
   },
-  "sort": 223
+  "sort": 225
  },
  {
   "id": "facility-maintenance-supplies-materials-factory",
@@ -11748,7 +11853,7 @@
    "source_ru": "Фабрика материалов",
    "name_ru": "Припасы Обслуживания"
   },
-  "sort": 224
+  "sort": 226
  },
  {
   "id": "facility-malone-ratcatcher-mk-1-ammunition-factory-tripod-factory",
@@ -11792,7 +11897,7 @@
    "source_icon": "/api/v1/assets/items/facilities/ammunition-factory.png",
    "source_ru": "Завод боеприпасов"
   },
-  "sort": 225
+  "sort": 227
  },
  {
   "id": "facility-mark-ii-raidbreaker-ammunition-factory-large-shell-factory",
@@ -11845,7 +11950,7 @@
    "source_icon": "/api/v1/assets/items/facilities/ammunition-factory.png",
    "source_ru": "Завод боеприпасов"
   },
-  "sort": 226
+  "sort": 228
  },
  {
   "id": "facility-material-pallet-construction-yard",
@@ -11891,7 +11996,7 @@
    "source_ru": "Строительная площадка",
    "name_ru": "Поддон для материалов"
   },
-  "sort": 227
+  "sort": 229
  },
  {
   "id": "facility-material-pallet-small-assembly-station",
@@ -11933,98 +12038,6 @@
    "byproducts": [],
    "crate": false,
    "page": "Material Pallet",
-   "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
-   "source_ru": "Малая сборочная станция",
-   "name_ru": "Поддон для материалов"
-  },
-  "sort": 228
- },
- {
-  "id": "facility-material-pallet-construction-yard-2",
-  "kind": "facility",
-  "name": "Material Pallet",
-  "name_en": "Material Pallet",
-  "item_code": "MaterialPlatform",
-  "category": "construction-yard",
-  "item_class": null,
-  "description": null,
-  "factions": [
-   "neutral"
-  ],
-  "facilities": [
-   "construction-yard"
-  ],
-  "icon_url": "/api/v1/assets/items/MaterialPlatform.png",
-  "output_quantity": 1,
-  "cost": {
-   "Basic Materials": 25
-  },
-  "data": {
-   "source": "Construction Yard",
-   "module": null,
-   "inputs": [
-    {
-     "name": "Basic Materials",
-     "amount": 25,
-     "unit": null,
-     "code": "Cloth",
-     "icon_url": "/api/v1/assets/items/Cloth.png",
-     "name_ru": "Базовые материалы"
-    }
-   ],
-   "vehicle": null,
-   "power_mw": 0.0,
-   "seconds": 0.0,
-   "output_unit": null,
-   "byproducts": [],
-   "crate": false,
-   "page": "Material Pallet/zh",
-   "source_icon": "/api/v1/assets/items/facilities/construction-yard.jpg",
-   "source_ru": "Строительная площадка",
-   "name_ru": "Поддон для материалов"
-  },
-  "sort": 229
- },
- {
-  "id": "facility-material-pallet-small-assembly-station-2",
-  "kind": "facility",
-  "name": "Material Pallet",
-  "name_en": "Material Pallet",
-  "item_code": "MaterialPlatform",
-  "category": "small-assembly-station",
-  "item_class": null,
-  "description": null,
-  "factions": [
-   "neutral"
-  ],
-  "facilities": [
-   "small-assembly-station"
-  ],
-  "icon_url": "/api/v1/assets/items/MaterialPlatform.png",
-  "output_quantity": 1,
-  "cost": {
-   "Basic Materials": 25
-  },
-  "data": {
-   "source": "Small Assembly Station",
-   "module": null,
-   "inputs": [
-    {
-     "name": "Basic Materials",
-     "amount": 25,
-     "unit": null,
-     "code": "Cloth",
-     "icon_url": "/api/v1/assets/items/Cloth.png",
-     "name_ru": "Базовые материалы"
-    }
-   ],
-   "vehicle": null,
-   "power_mw": 2,
-   "seconds": 15,
-   "output_unit": null,
-   "byproducts": [],
-   "crate": false,
-   "page": "Material Pallet/zh",
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция",
    "name_ru": "Поддон для материалов"
@@ -15099,52 +15112,6 @@
   "sort": 290
  },
  {
-  "id": "facility-resource-container-construction-yard-2",
-  "kind": "facility",
-  "name": "Resource Container",
-  "name_en": "Resource Container",
-  "item_code": "ResourceContainer",
-  "category": "construction-yard",
-  "item_class": null,
-  "description": null,
-  "factions": [
-   "neutral"
-  ],
-  "facilities": [
-   "construction-yard"
-  ],
-  "icon_url": "/api/v1/assets/items/ResourceContainer.png",
-  "output_quantity": 1,
-  "cost": {
-   "Basic Materials": 50
-  },
-  "data": {
-   "source": "Construction Yard",
-   "module": null,
-   "inputs": [
-    {
-     "name": "Basic Materials",
-     "amount": 50,
-     "unit": null,
-     "code": "Cloth",
-     "icon_url": "/api/v1/assets/items/Cloth.png",
-     "name_ru": "Базовые материалы"
-    }
-   ],
-   "vehicle": null,
-   "power_mw": 0.0,
-   "seconds": 0.0,
-   "output_unit": null,
-   "byproducts": [],
-   "crate": false,
-   "page": "Resource Container/zh",
-   "source_icon": "/api/v1/assets/items/facilities/construction-yard.jpg",
-   "source_ru": "Строительная площадка",
-   "name_ru": "Контейнер для ресурсов"
-  },
-  "sort": 291
- },
- {
   "id": "facility-rinnspeir-mk-i-zealot-large-assembly-station-aircraft-assembly",
   "kind": "facility",
   "name": "Rinnspeir Mk. I Zealot",
@@ -15218,7 +15185,7 @@
    "source_icon": "/api/v1/assets/items/facilities/large-assembly-station.png",
    "source_ru": "Большая сборочная станция"
   },
-  "sort": 292
+  "sort": 291
  },
  {
   "id": "facility-rinnspeir-ornitier-class-gunship-shipyard",
@@ -15263,7 +15230,7 @@
    "source_icon": "/api/v1/assets/items/facilities/shipyard.png",
    "source_ru": "Верфь"
   },
-  "sort": 293
+  "sort": 292
  },
  {
   "id": "facility-rinnspeir-reefward-patrol-boat-shipyard",
@@ -15308,7 +15275,7 @@
    "source_icon": "/api/v1/assets/items/facilities/shipyard.png",
    "source_ru": "Верфь"
   },
-  "sort": 294
+  "sort": 293
  },
  {
   "id": "facility-rooster-junkwagon-garage",
@@ -15353,7 +15320,7 @@
    "source_icon": "/api/v1/assets/items/facilities/garage.png",
    "source_ru": "Гараж"
   },
-  "sort": 295
+  "sort": 294
  },
  {
   "id": "facility-rooster-lamploader-garage",
@@ -15398,7 +15365,7 @@
    "source_icon": "/api/v1/assets/items/facilities/garage.png",
    "source_ru": "Гараж"
   },
-  "sort": 296
+  "sort": 295
  },
  {
   "id": "facility-rooster-tumblebox-garage",
@@ -15443,7 +15410,7 @@
    "source_icon": "/api/v1/assets/items/facilities/garage.png",
    "source_ru": "Гараж"
   },
-  "sort": 297
+  "sort": 296
  },
  {
   "id": "facility-rpg-infantry-kit-factory-heavy-munitions-foundry",
@@ -15497,7 +15464,7 @@
    "source_ru": "Фабрика пехотного снаряжения",
    "name_ru": "РПГ"
   },
-  "sort": 298
+  "sort": 297
  },
  {
   "id": "facility-rr-3-stolon-tanker-garage",
@@ -15542,7 +15509,7 @@
    "source_icon": "/api/v1/assets/items/facilities/garage.png",
    "source_ru": "Гараж"
   },
-  "sort": 299
+  "sort": 298
  },
  {
   "id": "facility-rycker-4-3-f-wasp-nest-small-assembly-station-battery-line",
@@ -15602,7 +15569,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 300
+  "sort": 299
  },
  {
   "id": "facility-sandbag-materials-factory-assembly-bay",
@@ -15655,7 +15622,7 @@
    "source_ru": "Фабрика материалов",
    "name_ru": "Мешок с песком"
   },
-  "sort": 301
+  "sort": 300
  },
  {
   "id": "facility-sapper-gear-infantry-kit-factory",
@@ -15700,7 +15667,7 @@
    "source_ru": "Фабрика пехотного снаряжения",
    "name_ru": "Сапёрное снаряжение"
   },
-  "sort": 302
+  "sort": 301
  },
  {
   "id": "facility-sc-3-aerial-interceptor-array-large-structure-foundation",
@@ -15760,7 +15727,7 @@
    "source_icon": "/api/v1/assets/items/facilities/large-structure-foundation.png",
    "source_ru": "Фундамент крупного сооружения"
   },
-  "sort": 303
+  "sort": 302
  },
  {
   "id": "facility-sc-3-aerial-interceptor-array-parts-small-assembly-sta-78c67ba3",
@@ -15820,7 +15787,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 304
+  "sort": 303
  },
  {
   "id": "facility-sharkey-devitt-birdeater-mk-i-garage",
@@ -15865,7 +15832,7 @@
    "source_icon": "/api/v1/assets/items/facilities/garage.png",
    "source_ru": "Гараж"
   },
-  "sort": 305
+  "sort": 304
  },
  {
   "id": "facility-shatter-missile-ammunition-factory-rocket-battery-workshop",
@@ -15919,7 +15886,7 @@
    "source_ru": "Завод боеприпасов",
    "name_ru": "Разрушающая ракета"
   },
-  "sort": 306
+  "sort": 305
  },
  {
   "id": "facility-shipping-container-construction-yard",
@@ -15965,53 +15932,7 @@
    "source_ru": "Строительная площадка",
    "name_ru": "Грузовой контейнер"
   },
-  "sort": 307
- },
- {
-  "id": "facility-shipping-container-construction-yard-2",
-  "kind": "facility",
-  "name": "Shipping Container",
-  "name_en": "Shipping Container",
-  "item_code": "ShippingContainer",
-  "category": "construction-yard",
-  "item_class": null,
-  "description": null,
-  "factions": [
-   "neutral"
-  ],
-  "facilities": [
-   "construction-yard"
-  ],
-  "icon_url": "/api/v1/assets/items/ShippingContainer.png",
-  "output_quantity": 1,
-  "cost": {
-   "Basic Materials": 100
-  },
-  "data": {
-   "source": "Construction Yard",
-   "module": null,
-   "inputs": [
-    {
-     "name": "Basic Materials",
-     "amount": 100,
-     "unit": null,
-     "code": "Cloth",
-     "icon_url": "/api/v1/assets/items/Cloth.png",
-     "name_ru": "Базовые материалы"
-    }
-   ],
-   "vehicle": null,
-   "power_mw": 0.0,
-   "seconds": 0.0,
-   "output_unit": null,
-   "byproducts": [],
-   "crate": false,
-   "page": "Shipping Container/zh",
-   "source_icon": "/api/v1/assets/items/facilities/construction-yard.jpg",
-   "source_ru": "Строительная площадка",
-   "name_ru": "Грузовой контейнер"
-  },
-  "sort": 308
+  "sort": 306
  },
  {
   "id": "facility-shrapnel-mortar-shell-infantry-kit-factory-small-arms-workshop",
@@ -16065,7 +15986,7 @@
    "source_ru": "Фабрика пехотного снаряжения",
    "name_ru": "Осколочный минометный снаряд"
   },
-  "sort": 309
+  "sort": 307
  },
  {
   "id": "facility-silverhand-mk-iv-garage",
@@ -16110,7 +16031,7 @@
    "source_icon": "/api/v1/assets/items/facilities/garage.png",
    "source_ru": "Гараж"
   },
-  "sort": 310
+  "sort": 308
  },
  {
   "id": "facility-silverhand-chieftain-mk-vi-small-assembly-station-tank-factory",
@@ -16170,7 +16091,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 311
+  "sort": 309
  },
  {
   "id": "facility-silverhand-lordscar-mk-x-small-assembly-station-weapon-e212c71d",
@@ -16230,7 +16151,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 312
+  "sort": 310
  },
  {
   "id": "facility-specialist-s-overcoat-infantry-kit-factory",
@@ -16275,7 +16196,7 @@
    "source_ru": "Фабрика пехотного снаряжения",
    "name_ru": "Шинель специалиста"
   },
-  "sort": 313
+  "sort": 311
  },
  {
   "id": "facility-staff-car-garage",
@@ -16319,7 +16240,7 @@
    "source_icon": "/api/v1/assets/items/facilities/garage.png",
    "source_ru": "Гараж"
   },
-  "sort": 314
+  "sort": 312
  },
  {
   "id": "facility-steel-construction-materials-metalworks-factory-engine-d2d7a46a",
@@ -16388,7 +16309,7 @@
    "source_icon": "/api/v1/assets/items/facilities/metalworks-factory.png",
    "source_ru": "Металлургический завод"
   },
-  "sort": 315
+  "sort": 313
  },
  {
   "id": "facility-steel-construction-materials-metalworks-factory-engine-d2d7a46a-2",
@@ -16457,7 +16378,7 @@
    "source_icon": "/api/v1/assets/items/facilities/metalworks-factory.png",
    "source_ru": "Металлургический завод"
   },
-  "sort": 316
+  "sort": 314
  },
  {
   "id": "facility-storm-cannon-large-structure-foundation",
@@ -16517,7 +16438,7 @@
    "source_icon": "/api/v1/assets/items/facilities/large-structure-foundation.png",
    "source_ru": "Фундамент крупного сооружения"
   },
-  "sort": 317
+  "sort": 315
  },
  {
   "id": "facility-storm-cannon-parts-small-assembly-station-advanced-str-2d98fd10",
@@ -16577,7 +16498,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 318
+  "sort": 316
  },
  {
   "id": "facility-storm-tank-garage",
@@ -16621,7 +16542,7 @@
    "source_icon": "/api/v1/assets/items/facilities/garage.png",
    "source_ru": "Гараж"
   },
-  "sort": 319
+  "sort": 317
  },
  {
   "id": "facility-strider-shipyard",
@@ -16666,7 +16587,7 @@
    "source_icon": "/api/v1/assets/items/facilities/shipyard.png",
    "source_ru": "Верфь"
   },
-  "sort": 320
+  "sort": 318
  },
  {
   "id": "facility-structure-parts-small-assembly-station-advanced-struct-af7ddcab",
@@ -16726,7 +16647,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 321
+  "sort": 319
  },
  {
   "id": "facility-swallowtail-988-127-2-garage",
@@ -16771,7 +16692,7 @@
    "source_icon": "/api/v1/assets/items/facilities/garage.png",
    "source_ru": "Гараж"
   },
-  "sort": 322
+  "sort": 320
  },
  {
   "id": "facility-t12-actaeon-tankette-garage",
@@ -16816,7 +16737,7 @@
    "source_icon": "/api/v1/assets/items/facilities/garage.png",
    "source_ru": "Гараж"
   },
-  "sort": 323
+  "sort": 321
  },
  {
   "id": "facility-t13-deioneus-rocket-battery-small-assembly-station-battery-line",
@@ -16877,7 +16798,7 @@
    "source_ru": "Малая сборочная станция",
    "name_ru": "Реактивный миномет T13 “Deioneus”"
   },
-  "sort": 324
+  "sort": 322
  },
  {
   "id": "facility-t14-vesta-tankette-small-assembly-station-motor-pool",
@@ -16929,7 +16850,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 325
+  "sort": 323
  },
  {
   "id": "facility-t20-ixion-tankette-small-assembly-station-motor-pool",
@@ -16981,7 +16902,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 326
+  "sort": 324
  },
  {
   "id": "facility-t3-xiphos-garage",
@@ -17026,7 +16947,7 @@
    "source_icon": "/api/v1/assets/items/facilities/garage.png",
    "source_ru": "Гараж"
   },
-  "sort": 327
+  "sort": 325
  },
  {
   "id": "facility-t5-percutio-small-assembly-station-motor-pool",
@@ -17078,7 +16999,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 328
+  "sort": 326
  },
  {
   "id": "facility-t8-gemini-small-assembly-station-motor-pool",
@@ -17130,7 +17051,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 329
+  "sort": 327
  },
  {
   "id": "facility-tankman-s-coveralls-infantry-kit-factory",
@@ -17174,7 +17095,7 @@
    "source_icon": "/api/v1/assets/items/facilities/infantry-kit-factory.png",
    "source_ru": "Фабрика пехотного снаряжения"
   },
-  "sort": 330
+  "sort": 328
  },
  {
   "id": "facility-tempest-cannon-ra-2-large-assembly-station-train-assembly",
@@ -17258,7 +17179,7 @@
    "source_icon": "/api/v1/assets/items/facilities/large-assembly-station.png",
    "source_ru": "Большая сборочная станция"
   },
-  "sort": 331
+  "sort": 329
  },
  {
   "id": "facility-tenta-torpedo-ammunition-factory-large-shell-factory",
@@ -17270,7 +17191,7 @@
   "item_class": "Large Shell Factory",
   "description": null,
   "factions": [
-   "warden"
+   "neutral"
   ],
   "facilities": [
    "ammunition-factory"
@@ -17311,7 +17232,51 @@
    "source_icon": "/api/v1/assets/items/facilities/ammunition-factory.png",
    "source_ru": "Завод боеприпасов"
   },
-  "sort": 332
+  "sort": 330
+ },
+ {
+  "id": "facility-the-p-a-c-bastard-burst-launcher-infantry-kit-factory--a8695005",
+  "kind": "facility",
+  "name": "The P-A-C \"Bastard\" Burst Launcher",
+  "name_en": "The P-A-C \"Bastard\" Burst Launcher",
+  "item_code": "ATRPGUtilityW",
+  "category": "infantry-kit-factory",
+  "item_class": "Special-Issue Firearms Assembly",
+  "description": null,
+  "factions": [
+   "warden"
+  ],
+  "facilities": [
+   "infantry-kit-factory"
+  ],
+  "icon_url": "/api/v1/assets/items/ATRPGUtilityW.png",
+  "output_quantity": 1,
+  "cost": {
+   "Processed Construction Materials": 3
+  },
+  "data": {
+   "source": "Infantry Kit Factory",
+   "module": "Special-Issue Firearms Assembly",
+   "inputs": [
+    {
+     "name": "Processed Construction Materials",
+     "amount": 3,
+     "unit": null,
+     "code": "FacilityMaterials2",
+     "icon_url": "/api/v1/assets/items/FacilityMaterials2.png"
+    }
+   ],
+   "vehicle": null,
+   "power_mw": 12,
+   "seconds": 3600,
+   "output_unit": null,
+   "byproducts": [],
+   "crate": true,
+   "page": "The P-A-C \"Bastard\" Burst Launcher",
+   "source_icon": "/api/v1/assets/items/facilities/infantry-kit-factory.png",
+   "source_ru": "Фабрика пехотного снаряжения"
+  },
+  "sort": 331
  },
  {
   "id": "facility-thermal-shielding-ammunition-factory",
@@ -17363,7 +17328,7 @@
    "source_icon": "/api/v1/assets/items/facilities/ammunition-factory.png",
    "source_ru": "Завод боеприпасов"
   },
-  "sort": 333
+  "sort": 332
  },
  {
   "id": "facility-titan-dry-dock",
@@ -17424,7 +17389,7 @@
    "source_icon": "/api/v1/assets/items/facilities/dry-dock.png",
    "source_ru": "Сухой док"
   },
-  "sort": 334
+  "sort": 333
  },
  {
   "id": "facility-toxot-902-blind-silver-large-assembly-station-aircraft-assembly",
@@ -17492,7 +17457,7 @@
    "source_icon": "/api/v1/assets/items/facilities/large-assembly-station.png",
    "source_ru": "Большая сборочная станция"
   },
-  "sort": 335
+  "sort": 334
  },
  {
   "id": "facility-tremola-grenade-gpb-1-infantry-kit-factory-heavy-munit-bf447997",
@@ -17545,7 +17510,7 @@
    "source_icon": "/api/v1/assets/items/facilities/infantry-kit-factory.png",
    "source_ru": "Фабрика пехотного снаряжения"
   },
-  "sort": 336
+  "sort": 335
  },
  {
   "id": "facility-tripod-ammunition-factory-tripod-factory",
@@ -17590,7 +17555,7 @@
    "source_ru": "Завод боеприпасов",
    "name_ru": "Тренога"
   },
-  "sort": 337
+  "sort": 336
  },
  {
   "id": "facility-tulka-i1-9-white-raven-large-assembly-station-aircraft-assembly",
@@ -17658,7 +17623,7 @@
    "source_icon": "/api/v1/assets/items/facilities/large-assembly-station.png",
    "source_ru": "Большая сборочная станция"
   },
-  "sort": 338
+  "sort": 337
  },
  {
   "id": "facility-tulka-p4-welkinrive-large-assembly-station-aircraft-assembly",
@@ -17742,7 +17707,7 @@
    "source_icon": "/api/v1/assets/items/facilities/large-assembly-station.png",
    "source_ru": "Большая сборочная станция"
   },
-  "sort": 339
+  "sort": 338
  },
  {
   "id": "facility-tulka-s2-wyvern-large-assembly-station-aircraft-assembly",
@@ -17818,7 +17783,7 @@
    "source_icon": "/api/v1/assets/items/facilities/large-assembly-station.png",
    "source_ru": "Большая сборочная станция"
   },
-  "sort": 340
+  "sort": 339
  },
  {
   "id": "facility-t-mmler-by-vac-dry-dock",
@@ -17871,7 +17836,7 @@
    "source_icon": "/api/v1/assets/items/facilities/dry-dock.png",
    "source_ru": "Сухой док"
   },
-  "sort": 341
+  "sort": 340
  },
  {
   "id": "facility-type-b-lucian-shipyard",
@@ -17916,7 +17881,7 @@
    "source_icon": "/api/v1/assets/items/facilities/shipyard.png",
    "source_ru": "Верфь"
   },
-  "sort": 342
+  "sort": 341
  },
  {
   "id": "facility-type-c-charon-shipyard",
@@ -17961,7 +17926,7 @@
    "source_icon": "/api/v1/assets/items/facilities/shipyard.png",
    "source_ru": "Верфь"
   },
-  "sort": 343
+  "sort": 342
  },
  {
   "id": "facility-type-f-abyss-trawler-shipyard",
@@ -18006,7 +17971,7 @@
    "source_icon": "/api/v1/assets/items/facilities/shipyard.png",
    "source_ru": "Верфь"
   },
-  "sort": 344
+  "sort": 343
  },
  {
   "id": "facility-underground-fortress-large-structure-foundation",
@@ -18066,7 +18031,7 @@
    "source_icon": "/api/v1/assets/items/facilities/large-structure-foundation.png",
    "source_ru": "Фундамент крупного сооружения"
   },
-  "sort": 345
+  "sort": 344
  },
  {
   "id": "facility-underground-fortress-parts-small-assembly-station-adva-a91f0289",
@@ -18126,7 +18091,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 346
+  "sort": 345
  },
  {
   "id": "facility-unstable-substances-ammunition-factory-rocket-battery-workshop",
@@ -18180,7 +18145,7 @@
    "source_icon": "/api/v1/assets/items/facilities/ammunition-factory.png",
    "source_ru": "Завод боеприпасов"
   },
-  "sort": 347
+  "sort": 346
  },
  {
   "id": "facility-uv-05a-argonaut-garage",
@@ -18225,7 +18190,7 @@
    "source_icon": "/api/v1/assets/items/facilities/garage.png",
    "source_ru": "Гараж"
   },
-  "sort": 348
+  "sort": 347
  },
  {
   "id": "facility-uv-24-icarus-small-assembly-station-motor-pool",
@@ -18277,7 +18242,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 349
+  "sort": 348
  },
  {
   "id": "facility-uv-5c-odyssey-small-assembly-station-motor-pool",
@@ -18321,7 +18286,7 @@
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
   },
-  "sort": 350
+  "sort": 349
  },
  {
   "id": "facility-v-1-tzykalia-large-assembly-station-aircraft-assembly",
@@ -18405,7 +18370,7 @@
    "source_icon": "/api/v1/assets/items/facilities/large-assembly-station.png",
    "source_ru": "Большая сборочная станция"
   },
-  "sort": 351
+  "sort": 350
  },
  {
   "id": "facility-v-5b-pegasus-large-assembly-station-aircraft-assembly",
@@ -18481,7 +18446,7 @@
    "source_icon": "/api/v1/assets/items/facilities/large-assembly-station.png",
    "source_ru": "Большая сборочная станция"
   },
-  "sort": 352
+  "sort": 351
  },
  {
   "id": "facility-velian-flak-vest-infantry-kit-factory",
@@ -18525,7 +18490,7 @@
    "source_icon": "/api/v1/assets/items/facilities/infantry-kit-factory.png",
    "source_ru": "Фабрика пехотного снаряжения"
   },
-  "sort": 353
+  "sort": 352
  },
  {
   "id": "facility-war-ensign-ammunition-factory-tripod-factory",
@@ -18577,7 +18542,7 @@
    "source_icon": "/api/v1/assets/items/facilities/ammunition-factory.png",
    "source_ru": "Завод боеприпасов"
   },
-  "sort": 354
+  "sort": 353
  },
  {
   "id": "facility-warden-aircraft-engine-large-aircraft-maintenance-fact-fd949659",
@@ -18629,7 +18594,7 @@
    "source_icon": "/api/v1/assets/items/facilities/aircraft-maintenance-factory.png",
    "source_ru": "Завод обслуживания авиации"
   },
-  "sort": 355
+  "sort": 354
  },
  {
   "id": "facility-warden-aircraft-engine-large-aircraft-maintenance-fact-fd949659-2",
@@ -18681,7 +18646,7 @@
    "source_icon": "/api/v1/assets/items/facilities/aircraft-maintenance-factory.png",
    "source_ru": "Завод обслуживания авиации"
   },
-  "sort": 356
+  "sort": 355
  },
  {
   "id": "facility-warden-aircraft-engine-small-aircraft-maintenance-factory",
@@ -18733,7 +18698,7 @@
    "source_icon": "/api/v1/assets/items/facilities/aircraft-maintenance-factory.png",
    "source_ru": "Завод обслуживания авиации"
   },
-  "sort": 357
+  "sort": 356
  },
  {
   "id": "facility-warden-aircraft-engine-small-aircraft-maintenance-factory-2",
@@ -18785,7 +18750,7 @@
    "source_icon": "/api/v1/assets/items/facilities/aircraft-maintenance-factory.png",
    "source_ru": "Завод обслуживания авиации"
   },
-  "sort": 358
+  "sort": 357
  },
  {
   "id": "facility-warden-aircraft-mechanical-parts-large-aircraft-mainte-005ff672",
@@ -18837,7 +18802,7 @@
    "source_icon": "/api/v1/assets/items/facilities/aircraft-maintenance-factory.png",
    "source_ru": "Завод обслуживания авиации"
   },
-  "sort": 359
+  "sort": 358
  },
  {
   "id": "facility-warden-aircraft-mechanical-parts-large-aircraft-mainte-005ff672-2",
@@ -18889,7 +18854,7 @@
    "source_icon": "/api/v1/assets/items/facilities/aircraft-maintenance-factory.png",
    "source_ru": "Завод обслуживания авиации"
   },
-  "sort": 360
+  "sort": 359
  },
  {
   "id": "facility-warden-aircraft-mechanical-parts-small-aircraft-mainte-fda6e5e0",
@@ -18941,7 +18906,7 @@
    "source_icon": "/api/v1/assets/items/facilities/aircraft-maintenance-factory.png",
    "source_ru": "Завод обслуживания авиации"
   },
-  "sort": 361
+  "sort": 360
  },
  {
   "id": "facility-warden-aircraft-mechanical-parts-small-aircraft-mainte-fda6e5e0-2",
@@ -18993,7 +18958,7 @@
    "source_icon": "/api/v1/assets/items/facilities/aircraft-maintenance-factory.png",
    "source_ru": "Завод обслуживания авиации"
   },
-  "sort": 362
+  "sort": 361
  },
  {
   "id": "facility-weather-station-large-structure-foundation",
@@ -19053,7 +19018,7 @@
    "source_icon": "/api/v1/assets/items/facilities/large-structure-foundation.png",
    "source_ru": "Фундамент крупного сооружения"
   },
-  "sort": 363
+  "sort": 362
  },
  {
   "id": "facility-weather-station-parts-small-assembly-station-advanced--7e06db81",
@@ -19112,6 +19077,59 @@
    "page": "Weather Station Parts",
    "source_icon": "/api/v1/assets/items/facilities/small-assembly-station.png",
    "source_ru": "Малая сборочная станция"
+  },
+  "sort": 363
+ },
+ {
+  "id": "facility-white-arrow-infantry-kit-factory-special-issue-firearm-62f63b19",
+  "kind": "facility",
+  "name": "White Arrow",
+  "name_en": "White Arrow",
+  "item_code": "ATRocketAmmo",
+  "category": "infantry-kit-factory",
+  "item_class": "Special-Issue Firearms Assembly",
+  "description": null,
+  "factions": [
+   "warden"
+  ],
+  "facilities": [
+   "infantry-kit-factory"
+  ],
+  "icon_url": "/api/v1/assets/items/ATRocketAmmo.png",
+  "output_quantity": 10,
+  "cost": {
+   "Construction Materials": 65,
+   "Explosive Powder": 500
+  },
+  "data": {
+   "source": "Infantry Kit Factory",
+   "module": "Special-Issue Firearms Assembly",
+   "inputs": [
+    {
+     "name": "Construction Materials",
+     "amount": 65,
+     "unit": null,
+     "code": "FacilityMaterials1",
+     "icon_url": "/api/v1/assets/items/FacilityMaterials1.png"
+    },
+    {
+     "name": "Explosive Powder",
+     "amount": 500,
+     "unit": null,
+     "code": "Explosive",
+     "icon_url": "/api/v1/assets/items/Explosive.png",
+     "name_ru": "Порох"
+    }
+   ],
+   "vehicle": null,
+   "power_mw": 12,
+   "seconds": 16200,
+   "output_unit": null,
+   "byproducts": [],
+   "crate": true,
+   "page": "White Arrow",
+   "source_icon": "/api/v1/assets/items/facilities/infantry-kit-factory.png",
+   "source_ru": "Фабрика пехотного снаряжения"
   },
   "sort": 364
  },

@@ -354,6 +354,18 @@
   "needs_review": false
  },
  {
+  "code": "AircraftRocketAmmo",
+  "name": "Air-to-Surface Rocket",
+  "english_name": "Air-to-Surface Rocket",
+  "category": "weapons",
+  "faction": "warden",
+  "origin": "item",
+  "icon_url": "/api/v1/assets/items/AircraftRocketAmmo.png",
+  "crate_size": 1,
+  "aliases": [],
+  "needs_review": false
+ },
+ {
   "code": "AircraftRocketW",
   "name": "Tulka S2 Wyvern",
   "english_name": "Tulka S2 Wyvern",
@@ -954,6 +966,18 @@
    "противотанковое ружье 20мм",
    "Противотанковое ружье Neville"
   ],
+  "needs_review": false
+ },
+ {
+  "code": "ATRocketAmmo",
+  "name": "White Arrow",
+  "english_name": "White Arrow",
+  "category": "weapons",
+  "faction": "warden",
+  "origin": "item",
+  "icon_url": "/api/v1/assets/items/ATRocketAmmo.png",
+  "crate_size": 1,
+  "aliases": [],
   "needs_review": false
  },
  {
