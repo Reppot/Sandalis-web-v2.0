@@ -3,16 +3,21 @@
 from __future__ import annotations
 
 import uuid
+import re
+from pathlib import PurePosixPath
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, File, Response, UploadFile, status
 from sqlalchemy import func, select
 
 from app.api.deps import CurrentPrincipal, DbDep, PermissionChecker
 from app.core.errors import AppError, NotFoundError
+from app.core.config import settings
 from app.core.permissions import Scopes
 from app.core.security import Principal
 from app.models.course import ClanCourse
-from app.schemas.course import ClanCourseList, ClanCourseOrder, ClanCourseRead, ClanCourseWrite
+from app.schemas.course import ClanCourseList, ClanCourseMediaRead, ClanCourseOrder, ClanCourseRead, ClanCourseWrite
+from app.services.course_media import read_course_image, sniff_image, store_course_image
 
 router = APIRouter(prefix="/clan/courses", tags=["clan"])
 CanEdit = [Depends(PermissionChecker([Scopes.CLAN_TRAINING]))]
@@ -38,6 +43,51 @@ async def list_courses(principal: CurrentPrincipal, session: DbDep) -> ClanCours
     )).scalars().all()
     return ClanCourseList(can_edit=_can_edit(principal), max_courses=MAX_COURSES,
                           courses=[ClanCourseRead.model_validate(r) for r in rows])
+
+
+@router.post("/media", response_model=ClanCourseMediaRead, status_code=status.HTTP_201_CREATED,
+             dependencies=CanEdit, summary="Загрузить изображение для курса клана")
+async def upload_course_image(
+    principal: CurrentPrincipal,
+    file: Annotated[UploadFile, File(description="PNG, JPEG, GIF или WebP; максимум 8 МБ")],
+) -> ClanCourseMediaRead:
+    data = await file.read(settings.COURSE_MEDIA_MAX_BYTES + 1)
+    if len(data) > settings.COURSE_MEDIA_MAX_BYTES:
+        limit_mb = max(1, (settings.COURSE_MEDIA_MAX_BYTES + 1024 * 1024 - 1) // (1024 * 1024))
+        raise AppError(message_key="errors.validation", code="course_media_too_large", status_code=413,
+                       params={"limit_mb": limit_mb})
+
+    detected = sniff_image(data)
+    if detected is None:
+        raise AppError(message_key="errors.validation", code="course_media_invalid", status_code=415)
+    content_type, extension = detected
+    filename = f"{uuid.uuid4().hex}.{extension}"
+    await store_course_image(principal.clan_id, filename, content_type, data)
+
+    original_name = (file.filename or "image").replace("\\", "/").rsplit("/", 1)[-1]
+    alt = re.sub(r"[\[\]()\r\n\t]", " ", PurePosixPath(original_name).name).strip(" .")[:100] or "image"
+    return ClanCourseMediaRead(
+        url=f"{settings.API_V1_PREFIX}/clan/courses/media/{filename}",
+        content_type=content_type,
+        size=len(data),
+        alt=alt,
+    )
+
+
+@router.get("/media/{filename}", summary="Получить изображение курса клана")
+async def get_course_image(filename: str, principal: CurrentPrincipal) -> Response:
+    if principal.subject_type == "guest":
+        raise NotFoundError()
+    data, content_type = await read_course_image(principal.clan_id, filename)
+    return Response(
+        content=data,
+        media_type=content_type,
+        headers={
+            "Cache-Control": "private, max-age=3600",
+            "Content-Disposition": "inline",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @router.post("", response_model=ClanCourseRead, status_code=status.HTTP_201_CREATED, dependencies=CanEdit,

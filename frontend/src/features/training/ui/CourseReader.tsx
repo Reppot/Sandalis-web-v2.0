@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Icon, Modal, cn, useT } from "@/shared";
+import { Icon, Modal, assetUrl, cn, useT } from "@/shared";
 import type { Block, Course, Run } from "@/features/training/model/course";
 
 /** Текст с жирным/подчёркнутым/курсивом и ссылками. */
@@ -26,13 +26,18 @@ export const Runs: React.FC<{ runs: Run[] }> = ({ runs }) => (
 
 type Zoom = (src: string, alt: string) => void;
 
-const Img: React.FC<{ src: string; w: number; h: number; alt?: string; onZoom: Zoom }> = ({ src, w, h, alt, onZoom }) => (
-  <button type="button" className="course-img" onClick={() => onZoom(src, alt ?? "")} style={w ? { width: Math.max(w, 160) } : undefined}>
-    {/* eslint-disable-next-line @next/next/no-img-element -- картинки курса уже сжаты в WebP */}
-    <img src={src} alt={alt ?? ""} width={w || undefined} height={h || undefined} loading="lazy" />
-    <span className="course-img-zoom" aria-hidden><Icon name="search" size={14} /></span>
-  </button>
-);
+const Img: React.FC<{ src: string; w: number; h: number; alt?: string; onZoom: Zoom }> = ({ src, w, h, alt, onZoom }) => {
+  const imageSrc = assetUrl(src) ?? src;
+  const t = useT();
+  const label = alt?.trim() || t("training.form.imageAltFallback");
+  return (
+    <button type="button" className="course-img" aria-label={label + ": " + t("donate.zoom")} onClick={() => onZoom(imageSrc, alt ?? "")} style={w ? { width: Math.max(w, 160) } : undefined}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- URL может вести на внутренний API или внешний хост */}
+      <img src={imageSrc} alt={alt ?? ""} width={w || undefined} height={h || undefined} loading="lazy" referrerPolicy="no-referrer" />
+      <span className="course-img-zoom" aria-hidden><Icon name="search" size={14} /></span>
+    </button>
+  );
+};
 
 /** Блоки страницы курса: соседние пункты списка собираются в один список. */
 export const Blocks: React.FC<{ blocks: Block[]; onZoom: Zoom }> = ({ blocks, onZoom }) => {

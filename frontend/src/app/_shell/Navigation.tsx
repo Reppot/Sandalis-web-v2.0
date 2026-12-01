@@ -103,7 +103,7 @@ export const Sidebar: React.FC<NavProps> = ({ tabs, active, onSelect, clan, tool
   const [openGroups, setOpenGroups] = React.useState<Record<NavGroupKey, boolean>>(() => ({ tools: true, clan: false, site: false, ...readStorage<Partial<Record<NavGroupKey, boolean>>>("sindaris-nav-groups", {}) }));
   React.useEffect(() => setCollapsed(readStorage<unknown>(STORAGE_KEYS.sidebar, null) === "collapsed"), []);
   React.useEffect(() => {
-    const current: NavGroupKey | null = active === "tools" ? "tools" : active === "clan" ? "clan" : active === "guide" || active === "feedback" || active === "mail" || active === "support" ? "site" : null;
+    const current: NavGroupKey | null = active === "tools" ? "tools" : active === "clan" ? "clan" : active === "about" || active === "guide" || active === "feedback" || active === "mail" ? "site" : null;
     if (current) setOpenGroups((prev) => prev[current] ? prev : { ...prev, [current]: true });
   }, [active]);
   const toggleGroup = (key: NavGroupKey) => setOpenGroups((prev) => {
@@ -125,7 +125,7 @@ export const Sidebar: React.FC<NavProps> = ({ tabs, active, onSelect, clan, tool
   return (
     <aside className={cn("sidebar", collapsed && "is-collapsed")} aria-label={t("nav.aria")}>
       <div className="sidebar-head">
-        <button type="button" data-guide="shell-brand" className="sidebar-brand" onClick={() => onSelect("tools", null)} title="Chronum — Foxhole Logi">
+        <button type="button" data-guide="shell-brand" className="sidebar-brand" onClick={() => onSelect("about")} title="Chronum — Foxhole Logi">
           {/* eslint-disable-next-line @next/next/no-img-element -- local Chronomancer mascot */}
           <img src="/chronomancer-icon.png" alt="" width={36} height={36} className="sidebar-logo chronomancer-mark" />
           {collapsed ? null : (
@@ -160,8 +160,8 @@ export const Sidebar: React.FC<NavProps> = ({ tabs, active, onSelect, clan, tool
         ) : null}
 
         <div className="nav-group">
-          <GroupToggle label={t("nav.siteGroup")} icon={<TabIcon tab={tab("guide")} size={18} />} collapsed={collapsed} expanded={openGroups.site} count={(["guide", "feedback", "mail", "support"] as const).filter(has).length} onClick={() => toggleGroup("site")} />
-          {openGroups.site ? (["guide", "feedback", "mail", "support"] as const).filter(has).map((key) => (
+          <GroupToggle label={t("nav.siteGroup")} icon={<TabIcon tab={tab("guide")} size={18} />} collapsed={collapsed} expanded={openGroups.site} count={(["about", "guide", "feedback", "mail"] as const).filter(has).length} onClick={() => toggleGroup("site")} />
+          {openGroups.site ? (["about", "guide", "feedback", "mail"] as const).filter(has).map((key) => (
             <NavItem key={key} on={active === key} label={label(key)} title={t(tabKeys(key).hint)} icon={<TabIcon tab={tab(key)} size={18} />} collapsed={collapsed} onClick={() => onSelect(key)} />
           )) : null}
         </div>
@@ -197,19 +197,46 @@ const MoreIcon: React.FC = () => (
 );
 
 /** Лист «Все разделы» на телефоне: снизу, как в iOS. Порталом в body (fixed не ломается). */
-const MoreSheet: React.FC<NavProps & { open: boolean; onClose: () => void }> = ({ tabs, active, onSelect, open, onClose, clan, tools, activeTool, clanSections, activeClanView }) => {
+const MoreSheet: React.FC<NavProps & { open: boolean; onClose: () => void; triggerRef: React.RefObject<HTMLButtonElement | null> }> = ({ tabs, active, onSelect, open, onClose, clan, tools, activeTool, clanSections, activeClanView, triggerRef }) => {
   const t = useT();
+  const dialogRef = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    const prev = document.body.style.overflow;
+    const previousOverflow = document.body.style.overflow;
+    const focusable = () => Array.from(dialogRef.current?.querySelectorAll<HTMLElement>("a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, [tabindex]:not([tabindex='-1'])") ?? []);
+    const first = focusable()[0] ?? dialogRef.current;
+    first?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const items = focusable();
+      if (!items.length) {
+        e.preventDefault();
+        dialogRef.current?.focus();
+        return;
+      }
+      const start = items[0];
+      const end = items[items.length - 1];
+      if (e.shiftKey && (document.activeElement === start || document.activeElement === dialogRef.current)) {
+        e.preventDefault();
+        end.focus();
+      } else if (!e.shiftKey && document.activeElement === end) {
+        e.preventDefault();
+        start.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
     return () => {
-      window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prev;
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = previousOverflow;
+      window.requestAnimationFrame(() => triggerRef.current?.focus({ preventScroll: true }));
     };
-  }, [open, onClose]);
+  }, [open, onClose, triggerRef]);
   if (!open || typeof document === "undefined") return null;
   const go = (key: TabKey, sub: string | null = null) => {
     onSelect(key, sub);
@@ -227,7 +254,7 @@ const MoreSheet: React.FC<NavProps & { open: boolean; onClose: () => void }> = (
   );
   return createPortal(
     <div className="sheet-layer" onClick={onClose}>
-      <div data-guide="shell-menu" className="sheet" role="dialog" aria-modal="true" aria-label={t("nav.menu")} onClick={(e) => e.stopPropagation()}>
+      <div ref={dialogRef} data-guide="shell-menu" className="sheet" role="dialog" aria-modal="true" aria-label={t("nav.menu")} tabIndex={-1} onClick={(e) => e.stopPropagation()}>
         <div className="sheet-grabber" aria-hidden />
         <div className="sheet-head">
           <span className="sheet-title">{t("nav.menuHint")}</span>
@@ -265,6 +292,7 @@ export const MobileNav: React.FC<NavProps> = (props) => {
   const { tabs, active, onSelect, clan } = props;
   const t = useT();
   const [menu, setMenu] = React.useState(false);
+  const triggerRef = React.useRef<HTMLButtonElement>(null);
   const closeMenu = React.useCallback(() => setMenu(false), []);
   const pinned = tabs.filter((tab) => MOBILE_KEYS.includes(tab.key));
   const inMenu = !pinned.some((tab) => tab.key === active);
@@ -277,12 +305,12 @@ export const MobileNav: React.FC<NavProps> = (props) => {
             <span className="tabbar-label">{t(tabKeys(tab.key).short)}</span>
           </button>
         ))}
-        <button type="button" data-guide="shell-menu-trigger" className={cn("tabbar-item", inMenu && "is-active")} onClick={() => setMenu(true)} aria-haspopup="dialog" aria-expanded={menu}>
+        <button ref={triggerRef} type="button" data-guide="shell-menu-trigger" className={cn("tabbar-item", inMenu && "is-active")} onClick={() => setMenu(true)} aria-haspopup="dialog" aria-expanded={menu}>
           <MoreIcon />
           <span className="tabbar-label">{t("nav.menuShort")}</span>
         </button>
       </nav>
-      <MoreSheet {...props} open={menu} onClose={closeMenu} />
+      <MoreSheet {...props} open={menu} onClose={closeMenu} triggerRef={triggerRef} />
     </>
   );
 };

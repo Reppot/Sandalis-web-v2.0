@@ -41,6 +41,13 @@ services:
         value: https://sandalis-web-v2-0.onrender.com/api/v1/auth/discord/callback
       - key: FRONTEND_URL
         value: https://sandalis-web-v2-0.onrender.com
+      # Private bucket for uploaded clan-course images; create it in Supabase first.
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: COURSE_MEDIA_BUCKET
+        value: clan-course-media
       - key: COOKIE_SECURE
         value: "true"
       - key: COOKIE_SAMESITE

@@ -53,16 +53,23 @@ const DevCoursesView: React.FC = () => {
   const notify = useNotify();
   const [data, setData] = React.useState<DevCourses[] | null>(null);
   const [failed, setFailed] = React.useState(false);
+  const [failedMessage, setFailedMessage] = React.useState("");
   const [open, setOpen] = React.useState<{ course: Course; group: string } | null>(null);
+  const [attempt, setAttempt] = React.useState(0);
 
   React.useEffect(() => {
+    setData(null);
+    setFailed(false);
+    setFailedMessage("");
     trainingApi.devCourses().then(setData).catch((err) => {
       setFailed(true);
-      notify({ title: t("training.loadFailed"), message: errorText(err, t("training.loadFailed")), tone: "danger" });
+      const message = errorText(err, t("training.loadFailed"));
+      setFailedMessage(message);
+      notify({ title: t("training.loadFailed"), message, tone: "danger" });
     });
-  }, [notify, t]);
+  }, [attempt, notify, t]);
 
-  if (failed) return <div className="panel"><EmptyState icon="training" title={t("training.loadFailed")} /></div>;
+  if (failed) return <div className="panel"><EmptyState icon="training" title={t("training.loadFailed")} hint={failedMessage || t("common.noDb")} actions={<button type="button" className="btn btn-primary" onClick={() => setAttempt((value) => value + 1)}>{t("progress.retry")}</button>} /></div>;
   if (!data) return <div className="panel"><Loading /></div>;
 
   const onlyRu = locale !== "ru" ? <div className="training-note"><Icon name="globe" size={16} />{t("training.onlyRu")}</div> : null;
@@ -108,14 +115,20 @@ const ClanCoursesView: React.FC = () => {
   const { session } = useSession();
   const guest = session?.subjectType === "guest";
   const [data, setData] = React.useState<ClanCourseList | null>(null);
+  const [failed, setFailed] = React.useState(false);
+  const [failedMessage, setFailedMessage] = React.useState("");
   const [open, setOpen] = React.useState<ClanCourse | null>(null);
   const [editing, setEditing] = React.useState<ClanCourse | "new" | null>(null);
   const [armed, confirm] = useConfirm();
 
   const load = React.useCallback(() => {
+    setFailed(false);
+    setFailedMessage("");
     trainingApi.clanCourses().then(setData).catch((err) => {
-      setData({ can_edit: false, max_courses: 0, courses: [] });
-      notify({ title: t("training.loadFailed"), message: errorText(err, t("training.loadFailed")), tone: "danger" });
+      setFailed(true);
+      const message = errorText(err, t("training.loadFailed"));
+      setFailedMessage(message);
+      notify({ title: t("training.loadFailed"), message, tone: "danger" });
     });
   }, [notify, t]);
   React.useEffect(() => {
@@ -123,6 +136,7 @@ const ClanCoursesView: React.FC = () => {
   }, [guest, load]);
 
   if (guest) return <div className="panel"><EmptyState icon="training" title={t("training.clanTab")} hint={t("training.guestClan")} /></div>;
+  if (failed && !data) return <div className="panel"><EmptyState icon="training" title={t("training.loadFailed")} hint={failedMessage || t("common.noDb")} actions={<button type="button" className="btn btn-primary" onClick={() => load()}>{t("progress.retry")}</button>} /></div>;
   if (!data) return <div className="panel"><Loading /></div>;
 
   if (open) {
@@ -155,6 +169,12 @@ const ClanCoursesView: React.FC = () => {
 
   return (
     <>
+      {failed ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/30 bg-danger/10 px-3 py-2.5 text-sm" role="alert">
+          <span className="grid min-w-0 gap-1"><span>{t("training.loadFailed")}</span><span className="break-words text-fg-2">{failedMessage}</span></span>
+          <button type="button" className="btn btn-ghost h-8 min-h-0 px-2 text-sm" onClick={() => load()}>{t("progress.retry")}</button>
+        </div>
+      ) : null}
       {data.can_edit && data.courses.length ? (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-sm text-fg-3">{t("training.editorHint")}</span>

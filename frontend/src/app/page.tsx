@@ -5,7 +5,7 @@ import { clanApi, type ClanProfile } from "@/entities/clan";
 import { Scopes } from "@/entities/session";
 import { CabinetWorkspace, LoginScreen, useSession } from "@/features/cabinet";
 import { CodeBaseWorkspace } from "@/features/codes";
-import { PlanningWorkspace } from "@/features/planning";
+import dynamic from "next/dynamic";
 import { OperationsWorkspace } from "@/features/operations";
 import { MailWorkspace, useUnreadMail } from "@/features/mail";
 import { ReportsWorkspace } from "@/features/reports";
@@ -15,7 +15,8 @@ import { StockpilesWorkspace, TerminalProvider } from "@/features/timers";
 import { TOOL_CALCULATORS, ToolsWorkspace, type ToolModule } from "@/features/tools";
 import { TrainingWorkspace } from "@/features/training";
 import { GuideWorkspace } from "@/features/guide";
-import { FeedbackWorkspace, SupportWorkspace } from "@/features/feedback";
+import { FeedbackWorkspace } from "@/features/feedback";
+import { AboutWorkspace } from "@/features/about";
 import { ManagementWorkspace } from "@/features/management";
 import { ClanWorkspace, type ClanSection } from "@/app/_shell/ClanWorkspace";
 import { Header } from "@/app/_shell/Header";
@@ -26,10 +27,26 @@ import { Welcome, type WelcomeStep } from "@/app/_shell/Welcome";
 import { isClanView, isTabKey, isToolModule, legacyClanView, tabKeys, visibleTabs, type ClanView, type TabKey } from "@/app/_shell/tabs";
 import { CopyrightNotice, assetUrl, useT, type MessageKey } from "@/shared";
 
+const WorkspaceLoading: React.FC = () => {
+  const t = useT();
+  return (
+    <div className="app-splash" role="status">
+      <span className="title-brand text-lg">Chronum</span>
+      <span className="app-splash-bar" aria-hidden />
+      <span className="sr-only">{t("app.connecting")}</span>
+    </div>
+  );
+};
+
+const PlanningWorkspace = dynamic(
+  () => import("@/features/planning/ui/PlanningWorkspace").then((module) => module.PlanningWorkspace),
+  { loading: () => <WorkspaceLoading /> },
+);
+
 export default function TerminalPage() {
   const t = useT();
   const { session, loading, setSession, can, logout } = useSession();
-  const [tab, setTab] = React.useState<TabKey>("tools");
+  const [tab, setTab] = React.useState<TabKey>("about");
   // открытый модуль «Инструментов» (?tab=tools&tool=...): заказы, пирамида, коды, калькуляторы
   const [tool, setTool] = React.useState<string | null>(null);
   // подраздел «Вашего клана» (?tab=clan&view=...): заказы, склады, обучение, управление
@@ -84,13 +101,16 @@ export default function TerminalPage() {
       } else if (legacy) {
         setTab("clan");
         setClanView(legacy);
+      } else if (requested === "support") {
+        setTab("about");
+        setTool(null);
       } else if (isTabKey(requested)) {
         setTab(requested);
         setTool(requested === "tools" ? params.get("tool") : null);
         const view = params.get("view");
         if (requested === "clan" && isClanView(view)) setClanView(view);
       } else {
-        setTab("tools");
+        setTab("about");
         setTool(null);
       }
       window.scrollTo({ top: 0 });
@@ -200,6 +220,8 @@ export default function TerminalPage() {
 
   const workspace = (() => {
     switch (current) {
+      case "about":
+        return <AboutWorkspace onOpenFeedback={() => select("feedback")} />;
       case "clan":
         return <ClanWorkspace profile={clan} role={session.role} sections={clanSections} view={clanView} onView={openClan} />;
       case "tools":
@@ -221,8 +243,6 @@ export default function TerminalPage() {
         return <FeedbackWorkspace displayName={session.displayName} />;
       case "mail":
         return <MailWorkspace onOpenOperations={() => openClan("operations")} onOpenFeedback={() => select("feedback")} onOpenOrders={() => openClan("reports")} onOpenStockpiles={() => openClan("stockpiles")} onOpenStats={() => openClan("stats")} />;
-      case "support":
-        return <SupportWorkspace />;
       case "cabinet":
         return <CabinetWorkspace />;
     }
@@ -248,10 +268,11 @@ export default function TerminalPage() {
   return (
     <TerminalProvider enabled={can(Scopes.TIMERS_READ)}>
       <div className="app">
+        <a className="skip-link" href="#main-content">{t("accessibility.skipToContent")}</a>
         <Sidebar {...nav} />
         <div className="app-main">
-          <Header section={section} page={page} onHome={() => select("tools")} onSearch={openPalette} onAlerts={clanSections.some((s) => s.view === "stockpiles") ? () => openClan("stockpiles") : undefined} mail={isGuest ? undefined : { unread: unreadMail, onOpen: () => select("mail") }} onSettings={() => select("cabinet")} developer={Boolean(session?.developer)} />
-          <main key={`${current}:${currentTool?.id ?? currentClan?.view ?? ""}`} className={currentTool?.id === "planning" ? "app-content is-full" : "app-content"}>
+          <Header section={section} page={page} onHome={() => select("about")} onSearch={openPalette} onAlerts={clanSections.some((s) => s.view === "stockpiles") ? () => openClan("stockpiles") : undefined} mail={isGuest ? undefined : { unread: unreadMail, onOpen: () => select("mail") }} onSettings={() => select("cabinet")} developer={Boolean(session?.developer)} />
+          <main id="main-content" tabIndex={-1} key={`${current}:${currentTool?.id ?? currentClan?.view ?? ""}`} className={currentTool?.id === "planning" ? "app-content is-full" : "app-content"}>
             {workspace}
           </main>
           <CopyrightNotice className="app-footer" />

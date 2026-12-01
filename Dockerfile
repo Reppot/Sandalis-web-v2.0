@@ -32,8 +32,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 COPY --from=web /usr/local/bin/node /usr/local/bin/node
 
 WORKDIR /app/backend
-COPY backend/requirements.txt ./
-RUN pip install -r requirements.txt
+COPY backend/requirements-runtime.txt ./
+RUN pip install -r requirements-runtime.txt
 COPY backend/ ./
 
 WORKDIR /app/web

@@ -1,7 +1,7 @@
 import type { Scope } from "@/entities/session";
 import type { MessageKey, UiIcon } from "@/shared";
 
-export type TabKey = "tools" | "clan" | "guide" | "feedback" | "mail" | "support" | "cabinet";
+export type TabKey = "about" | "tools" | "clan" | "guide" | "feedback" | "mail" | "cabinet";
 
 export interface NavTab {
   key: TabKey;
@@ -15,17 +15,17 @@ export interface NavTab {
 }
 
 export const TABS: NavTab[] = [
+  { key: "about", icon: "terminal", background: "cabinet" },
   { key: "tools", icon: "tools", background: "tools" },
   { key: "clan", icon: "cabinet", background: "reports", membersOnly: true },   // «Ваш клан»
   { key: "guide", icon: "guide", background: "training" },
   { key: "feedback", icon: "feedback", background: "cabinet" },   // «Обратная связь»
   { key: "mail", icon: "mail", background: "cabinet", membersOnly: true },   // «Почта»: упоминания ролей, ответы разработчика
-  { key: "support", icon: "support", background: "cabinet" },     // «Поддержать разработчика»
   { key: "cabinet", icon: "cabinet", background: "cabinet" },   // «Настройки»
 ];
 
 /** Разделы на боковой панели; все разделы (и они тоже) — в бургер-меню. */
-export const SIDEBAR_KEYS: TabKey[] = ["tools", "clan", "guide", "feedback", "mail", "support"];
+export const SIDEBAR_KEYS: TabKey[] = ["about", "tools", "clan", "guide", "feedback", "mail"];
 /** Нижняя панель телефона: пять кнопок с «Меню» — «Поддержать» там только в бургер-меню. */
 export const MOBILE_KEYS: TabKey[] = ["tools", "clan", "guide", "feedback"];
 

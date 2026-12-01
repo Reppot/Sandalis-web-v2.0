@@ -51,3 +51,10 @@ class ClanCourseOrder(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     ids: Annotated[list[uuid.UUID], Field(max_length=200)]
+
+
+class ClanCourseMediaRead(BaseModel):
+    url: str
+    content_type: str
+    size: int
+    alt: str

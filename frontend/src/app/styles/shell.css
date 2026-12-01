@@ -238,3 +238,8 @@ html[data-desktop-host="true"] .sidebar-head { display: none; }
   .topbar-settings { width: 2.75rem; height: 2.75rem; }
   .topbar-search { margin-left: auto; }
 }
+
+
+/* Keyboard users can jump past the persistent navigation. */
+.skip-link { position: fixed; top: 0.75rem; left: 0.75rem; z-index: 120; transform: translateY(calc(-100% - 1rem)); border: 1px solid var(--accent-line); border-radius: 0.75rem; background: var(--surface); padding: 0.7rem 1rem; color: var(--fg); box-shadow: var(--shadow-2); transition: transform var(--dur-fast) var(--ease); }
+.skip-link:focus-visible { transform: translateY(0); }

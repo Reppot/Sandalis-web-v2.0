@@ -1,10 +1,9 @@
 from __future__ import annotations
 
-import logging
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.core.permissions import ClanRole
@@ -29,9 +28,17 @@ class Settings(BaseSettings):
     DB_COMMAND_TIMEOUT: int = 30
     SQL_ECHO: bool = False
 
+    # --- Course media ---------------------------------------------------
+    # Private Supabase Storage in production; local filesystem only in ENV=local.
+    SUPABASE_URL: str = ""
+    SUPABASE_SECRET_KEY: str = ""
+    COURSE_MEDIA_BUCKET: str = "clan-course-media"
+    COURSE_MEDIA_LOCAL_DIR: str = ".data/course-media"
+    COURSE_MEDIA_MAX_BYTES: int = Field(default=8 * 1024 * 1024, gt=0, le=8 * 1024 * 1024)
+
     # --- Auth -----------------------------------------------------------
     JWT_SECRET: str
-    JWT_ALG: str = "HS256"
+    JWT_ALG: Literal["HS256", "HS384", "HS512"] = "HS256"
     JWT_ISSUER: str = "sandalis"
     JWT_AUDIENCE: str = "sandalis-web"
     ACCESS_TOKEN_TTL_MIN: int = 60
@@ -97,20 +104,20 @@ class Settings(BaseSettings):
     I18N_HOT_RELOAD: bool = Field(default=False)  # True только локально
 
 
+    @model_validator(mode="after")
+    def require_secure_production_jwt_secret(self) -> "Settings":
+        if self.ENV == "prod":
+            minimum_bytes = {"HS256": 32, "HS384": 48, "HS512": 64}[self.JWT_ALG]
+            if len(self.JWT_SECRET.encode("utf-8")) < minimum_bytes:
+                raise ValueError(
+                    f"JWT_SECRET must be at least {minimum_bytes} bytes for {self.JWT_ALG} when ENV=prod"
+                )
+        return self
+
+
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
-    result = Settings()  # type: ignore[call-arg]
-    hmac_minimum_bytes = {"HS256": 32, "HS384": 48, "HS512": 64}
-    required_bytes = hmac_minimum_bytes.get(result.JWT_ALG.upper())
-    actual_bytes = len(result.JWT_SECRET.encode("utf-8"))
-    if result.ENV == "prod" and required_bytes is not None and actual_bytes < required_bytes:
-        logging.getLogger("app.security").critical(
-            "SECURITY_CONFIG jwt_secret_too_short algorithm=%s configured_bytes=%s minimum_bytes=%s; rotate JWT_SECRET in the production environment",
-            result.JWT_ALG.upper(),
-            actual_bytes,
-            required_bytes,
-        )
-    return result
+    return Settings()  # type: ignore[call-arg]
 
 
 settings = get_settings()
