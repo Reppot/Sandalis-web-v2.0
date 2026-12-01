@@ -13,20 +13,10 @@ const nextConfig: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: path.resolve(__dirname),
   images: {
-    remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "**.r2.cloudflarestorage.com",
-      },
-      {
-        protocol: "https",
-        hostname: "**.backblazeb2.com",
-      },
-      {
-        protocol: "https",
-        hostname: "cdn.discordapp.com",
-      },
-    ],
+    // В приложении нет next/image. Закрываем optimizer API для внешних
+    // и локальных источников, пока не появится конкретный allow-list.
+    remotePatterns: [],
+    localPatterns: [],
   },
   experimental: {
     // Render free-tier просыпается до ~60 с — дефолтных 30 с прокси не хватает

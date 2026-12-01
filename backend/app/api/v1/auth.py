@@ -222,19 +222,18 @@ async def update_locale(
 
 
 def _require_dev(dev_auth_key: str | None) -> None:
-    """DEV-ручки: ENV != prod или верный X-Dev-Auth-Key."""
-    if settings.DEV_AUTH_SECRET:
-        if not secrets.compare_digest(dev_auth_key or "", settings.DEV_AUTH_SECRET):
-            raise PermissionDeniedError(message_key="dev.forbidden", domain="auth", params={})
-    elif settings.ENV == "prod":
+    """Dev-only routes are always disabled in production."""
+    if settings.ENV == "prod":
         raise PermissionDeniedError(message_key="dev.disabled", domain="auth", params={})
+    if settings.DEV_AUTH_SECRET and not secrets.compare_digest(dev_auth_key or "", settings.DEV_AUTH_SECRET):
+        raise PermissionDeniedError(message_key="dev.forbidden", domain="auth", params={})
 
 
 # ---------------- token issuance -------------------------------------------- #
 @router.post(
     "/dev-token",
     response_model=TokenResponse,
-    summary="DEV/ADMIN-выдача JWT (ENV!=prod или X-Dev-Auth-Key == DEV_AUTH_SECRET)",
+    summary="DEV-выдача JWT (доступна только вне production)",
 )
 async def issue_dev_token(
     payload: DevTokenRequest,

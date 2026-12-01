@@ -38,8 +38,8 @@ class Settings(BaseSettings):
     SESSION_COOKIE_NAME: str = "sandalis_session"
     CLAN_TOKEN_HEADER: str = "X-Clan-Token"
 
-    # Dev/админ-выдача JWT («служебный ключ»). Задан + совпал c X-Dev-Auth-Key
-    # -> выдача разрешена даже в prod. Не задан -> только ENV != prod.
+    # Служебный ключ для dev-auth вне production. В ENV=prod dev-ручки
+    # запрещены безусловно, даже если этот ключ задан.
     DEV_AUTH_SECRET: str | None = None
     DEV_AUTH_HEADER: str = "X-Dev-Auth-Key"
 

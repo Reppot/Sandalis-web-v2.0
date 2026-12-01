@@ -44,7 +44,7 @@ class LocaleUpdate(BaseModel):
 
 
 class DevTokenRequest(BaseModel):
-    """Выдача токена для разработки/администрирования (ENV!=prod либо DEV_AUTH_SECRET)."""
+    """Выдача токена для разработки вне production."""
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     user_id: Annotated[str, Field(min_length=1, max_length=64)]
