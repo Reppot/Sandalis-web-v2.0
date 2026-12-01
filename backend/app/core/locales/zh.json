@@ -9,6 +9,8 @@
     "clan_context_missing": "无法确定此请求所属的军团。",
     "clan_scope_violation": "操作被拒绝：{entity} 属于其他军团。",
     "db_unavailable": "数据库正在唤醒，请几秒后重试。",
+    "rate_limited": "请求过多，请在 {seconds} 秒后重试。",
+    "request_too_large": "请求过大，限制为 {limit_mb} MB。",
     "war_api_unavailable": "Foxhole War API 暂不可用——请稍后再试。",
     "pyramid_unknown_items": "金字塔中有未知物品：{codes}",
     "pyramid_no_vehicles": "载具和建筑不能加入金字塔：{codes}",

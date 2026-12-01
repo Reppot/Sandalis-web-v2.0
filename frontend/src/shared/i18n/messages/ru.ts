@@ -1909,6 +1909,9 @@ export const ru = {
   "guide.shot.next": "Следующий экран",
   "guide.shot.notes": "Пояснения к экрану",
   "guide.shot.notesTitle": "Что здесь можно сделать",
+  "common.skipToContent": "Перейти к содержимому",
+  "training.zoomImage": "Увеличить изображение",
+  "training.image": "Изображение курса",
 } as const;
 
 export type MessageKey = keyof typeof ru;

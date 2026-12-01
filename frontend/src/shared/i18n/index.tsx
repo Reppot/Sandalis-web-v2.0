@@ -2,16 +2,8 @@
 
 import * as React from "react";
 import { setApiLocale } from "@/shared/api/client";
-import { cs } from "@/shared/i18n/messages/cs";
-import { de } from "@/shared/i18n/messages/de";
 import { en } from "@/shared/i18n/messages/en";
-import { es } from "@/shared/i18n/messages/es";
-import { fr } from "@/shared/i18n/messages/fr";
-import { pl } from "@/shared/i18n/messages/pl";
-import { pt } from "@/shared/i18n/messages/pt";
 import { ru, type MessageKey } from "@/shared/i18n/messages/ru";
-import { uk } from "@/shared/i18n/messages/uk";
-import { zh } from "@/shared/i18n/messages/zh";
 import { STORAGE_KEYS } from "@/shared/lib/storage";
 import type { TimeUnits } from "@/shared/lib/time";
 
@@ -32,7 +24,19 @@ export const LOCALES: { code: Locale; label: string; flag: string }[] = [
   { code: "zh", label: "简体中文", flag: "中文" },
 ];
 
-const DICTIONARIES: Record<Locale, Partial<Record<MessageKey, string>>> = { ru, en, uk, de, pl, fr, es, pt, cs, zh };
+type Dictionary = Partial<Record<MessageKey, string>>;
+type LazyLocale = Exclude<Locale, "ru" | "en">;
+
+const LOAD_DICTIONARY: Record<LazyLocale, () => Promise<Dictionary>> = {
+  uk: async () => (await import("@/shared/i18n/messages/uk")).uk,
+  de: async () => (await import("@/shared/i18n/messages/de")).de,
+  pl: async () => (await import("@/shared/i18n/messages/pl")).pl,
+  fr: async () => (await import("@/shared/i18n/messages/fr")).fr,
+  es: async () => (await import("@/shared/i18n/messages/es")).es,
+  pt: async () => (await import("@/shared/i18n/messages/pt")).pt,
+  cs: async () => (await import("@/shared/i18n/messages/cs")).cs,
+  zh: async () => (await import("@/shared/i18n/messages/zh")).zh,
+};
 const DATE_LOCALE: Record<Locale, string> = {
   ru: "ru-RU", en: "en-GB", uk: "uk-UA", de: "de-DE", pl: "pl-PL", fr: "fr-FR", es: "es-ES", pt: "pt-BR", cs: "cs-CZ", zh: "zh-CN",
 };
@@ -98,10 +102,30 @@ const I18nContext = React.createContext<I18nContextValue>({
 
 export const I18nProvider: React.FC<React.PropsWithChildren> = ({ children }) => {
   const [locale, setLocaleState] = React.useState<Locale>("ru");
+  const [dictionary, setDictionary] = React.useState<Dictionary>(ru);
+  const [dictionaryLocale, setDictionaryLocale] = React.useState<Locale>("ru");
 
   React.useEffect(() => {
     setLocaleState(desktopSectionLocale() ?? storedLocale() ?? browserLocale());
   }, []);
+
+  React.useEffect(() => {
+    let active = true;
+    const fallback = locale === "ru" ? ru : en;
+    setDictionary(fallback);
+    setDictionaryLocale(locale === "ru" ? "ru" : "en");
+
+    if (locale === "ru" || locale === "en") return () => { active = false; };
+
+    void LOAD_DICTIONARY[locale]().then((loaded) => {
+      if (!active) return;
+      setDictionary(loaded);
+      setDictionaryLocale(locale);
+    }).catch(() => {
+      // Keep English as the stable fallback if a locale chunk cannot be loaded.
+    });
+    return () => { active = false; };
+  }, [locale]);
 
   React.useEffect(() => {
     const syncLocale = (event: StorageEvent) => {
@@ -131,7 +155,7 @@ export const I18nProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
   }, []);
 
   const value = React.useMemo<I18nContextValue>(() => {
-    const dict = DICTIONARIES[locale];
+    const dict = dictionaryLocale === locale ? dictionary : locale === "ru" ? ru : en;
     return {
       locale,
       // нет перевода — английский, а для него — русский оригинал
@@ -140,7 +164,7 @@ export const I18nProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
       adoptProfileLocale,
       dateLocale: DATE_LOCALE[locale],
     };
-  }, [locale, setLocale, adoptProfileLocale]);
+  }, [locale, dictionary, dictionaryLocale, setLocale, adoptProfileLocale]);
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 };

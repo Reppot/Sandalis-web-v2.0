@@ -17,6 +17,7 @@ from sqlalchemy import select
 
 from app.core.config import settings
 from app.core.db import AsyncSessionLocal
+from app.services.singleton_jobs import run_singleton_pass
 from app.core.i18n import Translator
 from app.core.tenancy import bind_session_to_clan, bypass_clan_filter, set_current_clan_id
 from app.models.clan_settings import ClanSettings
@@ -269,16 +270,19 @@ async def digest_message(session: Any, clan_id: str, items: list[game.Credit], n
 
 async def watch() -> None:
     """Фоновый цикл (main.lifespan): все кланы, где есть вклады в заказы."""
+    async def run_pass() -> None:
+        async with AsyncSessionLocal() as session:
+            with bypass_clan_filter():
+                clans = (await session.execute(select(ReportContribution.clan_id).distinct())).scalars().all()
+        for clan_id in clans:
+            try:
+                await check_clan(clan_id)
+            except Exception:  # noqa: BLE001 — один клан не мешает остальным
+                log.warning("game notify failed for clan %s", clan_id, exc_info=True)
+
     while True:
         try:
-            async with AsyncSessionLocal() as session:
-                with bypass_clan_filter():
-                    clans = (await session.execute(select(ReportContribution.clan_id).distinct())).scalars().all()
-            for clan_id in clans:
-                try:
-                    await check_clan(clan_id)
-                except Exception:  # noqa: BLE001 — один клан не мешает остальным
-                    log.warning("game notify failed for clan %s", clan_id, exc_info=True)
+            await run_singleton_pass("game-notify", run_pass)
         except Exception:  # noqa: BLE001
             log.warning("game notify pass failed", exc_info=True)
         await asyncio.sleep(INTERVAL_SEC)

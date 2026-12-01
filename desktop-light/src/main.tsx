@@ -5,7 +5,6 @@ import { listen } from "@tauri-apps/api/event";
 import { languageNames, locales, normalizeLocale, translate, type Locale } from "./i18n";
 import "./style.css";
 
-const VERSION = "0.1.44";
 type AuthView = { authenticated: boolean; clanName: string | null; displayName: string | null; error: string | null };
 type SaveFile = { path: string; fileName: string };
 type ScanResult = { stockpileCount: number; itemCount: number; skippedCount: number };
@@ -13,6 +12,7 @@ type Progress = "scanning" | "uploading";
 
 function App() {
   const [locale, setLocale] = React.useState<Locale>("en");
+  const [version, setVersion] = React.useState("");
   const [auth, setAuth] = React.useState<AuthView>({ authenticated: false, clanName: null, displayName: null, error: null });
   const [save, setSave] = React.useState<SaveFile | null>(null);
   const [progress, setProgress] = React.useState<Progress | null>(null);
@@ -29,7 +29,12 @@ function App() {
       if (disposed) return;
       const next = event.payload;
       setAuth(next);
-      setNotice(next.error ? t(next.error === "state" ? "state" : "expired") : "");
+      const errorKey = next.error === "state" ? "state"
+        : next.error === "no_permission" ? "noPermission"
+          : next.error === "denied" ? "denied"
+            : next.error === "network" ? "network"
+              : next.error ? "expired" : "";
+      setNotice(errorKey ? t(errorKey) : "");
       setNoticeKind(next.error ? "error" : "quiet");
     }).then((unlisten) => { if (disposed) unlisten(); else unlistenAuth = unlisten; });
     const listenProgress = listen<Progress>("chronum-progress", (event) => {
@@ -50,6 +55,10 @@ function App() {
       } catch {
         if (!disposed) { setNotice(t("internal")); setNoticeKind("error"); }
       }
+      try {
+        const currentVersion = await invoke<string>("get_app_version");
+        if (!disposed) setVersion(currentVersion);
+      } catch { /* The version label is optional while the native bridge initializes. */ }
     };
     void initialize();
     return () => { disposed = true; unlistenAuth?.(); unlistenProgress?.(); void listenAuth; void listenProgress; };
@@ -81,11 +90,12 @@ function App() {
     } catch (error) {
       const message = String(error ?? "").toLowerCase();
       const key = message.includes("no named stockpiles") ? "noDetails"
+        : message.includes("scan data is incomplete") || message.includes("duplicate stockpile identity") || message.includes("more stockpiles than") ? "scanError"
         : message.includes("sign in") ? "expired"
           : message.includes("scanner is missing") ? "scannerMissing"
             : message.includes("api could not be reached") ? "network"
+              : message.includes("no_permission") || message.includes("permission") || message.includes("403") ? "noPermission"
               : message.includes("api declined") ? "denied"
-                : message.includes("permission") || message.includes("403") ? "noPermission"
                   : message.includes("could not read") || message.includes("too long") ? "scanError" : "internal";
       setNotice(t(key)); setNoticeKind("error");
       if (key === "expired") setAuth({ authenticated: false, clanName: null, displayName: null, error: "expired" });
@@ -137,7 +147,7 @@ function App() {
       {notice && <div className={`notice notice-${noticeKind}`} role={noticeKind === "error" ? "alert" : "status"}>{notice}</div>}
       <p className="privacy-line"><span>◆</span>{t("help")}</p>
     </section>
-    <footer className="footer"><span>{t("version", { version: VERSION })}</span><span>FOXHOLE LOGI</span></footer>
+    <footer className="footer"><span>{version ? t("version", { version }) : ""}</span><span>FOXHOLE LOGI</span></footer>
   </main>;
 }
 

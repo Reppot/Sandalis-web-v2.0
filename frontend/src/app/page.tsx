@@ -1,24 +1,15 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import { clanApi, type ClanProfile } from "@/entities/clan";
 import { Scopes } from "@/entities/session";
-import { CabinetWorkspace, LoginScreen, useSession } from "@/features/cabinet";
-import { CodeBaseWorkspace } from "@/features/codes";
-import dynamic from "next/dynamic";
-import { OperationsWorkspace } from "@/features/operations";
-import { MailWorkspace, useUnreadMail } from "@/features/mail";
-import { ReportsWorkspace } from "@/features/reports";
-import { StatsWorkspace } from "@/features/stats";
-import { PyramidWorkspace, SupplyWorkspace } from "@/features/supply";
-import { StockpilesWorkspace, TerminalProvider } from "@/features/timers";
-import { TOOL_CALCULATORS, ToolsWorkspace, type ToolModule } from "@/features/tools";
-import { TrainingWorkspace } from "@/features/training";
-import { GuideWorkspace } from "@/features/guide";
-import { FeedbackWorkspace } from "@/features/feedback";
-import { AboutWorkspace } from "@/features/about";
-import { ManagementWorkspace } from "@/features/management";
-import { ClanWorkspace, type ClanSection } from "@/app/_shell/ClanWorkspace";
+import { useSession } from "@/features/cabinet/model/session-context";
+import { useUnreadMail } from "@/features/mail/model";
+import { TerminalProvider } from "@/features/timers/model";
+import { TOOL_CALCULATORS, type ToolModule } from "@/features/tools/model";
+import type { ClanSection } from "@/app/_shell/ClanWorkspace";
+import { WorkspaceLoading } from "@/app/_shell/WorkspaceLoading";
 import { Header } from "@/app/_shell/Header";
 import { MobileNav, Sidebar, type NavProps } from "@/app/_shell/Navigation";
 import { CommandPalette, usePaletteHotkey } from "@/app/_shell/CommandPalette";
@@ -27,21 +18,24 @@ import { Welcome, type WelcomeStep } from "@/app/_shell/Welcome";
 import { isClanView, isTabKey, isToolModule, legacyClanView, tabKeys, visibleTabs, type ClanView, type TabKey } from "@/app/_shell/tabs";
 import { CopyrightNotice, assetUrl, useT, type MessageKey } from "@/shared";
 
-const WorkspaceLoading: React.FC = () => {
-  const t = useT();
-  return (
-    <div className="app-splash" role="status">
-      <span className="title-brand text-lg">Chronum</span>
-      <span className="app-splash-bar" aria-hidden />
-      <span className="sr-only">{t("app.connecting")}</span>
-    </div>
-  );
-};
-
-const PlanningWorkspace = dynamic(
-  () => import("@/features/planning/ui/PlanningWorkspace").then((module) => module.PlanningWorkspace),
-  { loading: () => <WorkspaceLoading /> },
-);
+const CabinetWorkspace = dynamic(() => import("@/features/cabinet/ui/CabinetWorkspace").then((m) => m.CabinetWorkspace), { loading: WorkspaceLoading });
+const LoginScreen = dynamic(() => import("@/features/cabinet/ui/LoginScreen").then((m) => m.LoginScreen), { loading: WorkspaceLoading });
+const CodeBaseWorkspace = dynamic(() => import("@/features/codes/ui/CodeBaseWorkspace").then((m) => m.CodeBaseWorkspace), { loading: WorkspaceLoading });
+const PlanningWorkspace = dynamic(() => import("@/features/planning/ui/PlanningWorkspace").then((m) => m.PlanningWorkspace), { loading: WorkspaceLoading });
+const OperationsWorkspace = dynamic(() => import("@/features/operations/ui/OperationsWorkspace").then((m) => m.OperationsWorkspace), { loading: WorkspaceLoading });
+const MailWorkspace = dynamic(() => import("@/features/mail/ui/MailWorkspace").then((m) => m.MailWorkspace), { loading: WorkspaceLoading });
+const ReportsWorkspace = dynamic(() => import("@/features/reports/ui/ReportsWorkspace").then((m) => m.ReportsWorkspace), { loading: WorkspaceLoading });
+const StatsWorkspace = dynamic(() => import("@/features/stats/ui/StatsWorkspace").then((m) => m.StatsWorkspace), { loading: WorkspaceLoading });
+const PyramidWorkspace = dynamic(() => import("@/features/supply/ui/PyramidWorkspace").then((m) => m.PyramidWorkspace), { loading: WorkspaceLoading });
+const SupplyWorkspace = dynamic(() => import("@/features/supply/ui/SupplyWorkspace").then((m) => m.SupplyWorkspace), { loading: WorkspaceLoading });
+const StockpilesWorkspace = dynamic(() => import("@/features/timers/ui/StockpilesWorkspace").then((m) => m.StockpilesWorkspace), { loading: WorkspaceLoading });
+const ToolsWorkspace = dynamic(() => import("@/features/tools/ui/ToolsWorkspace").then((m) => m.ToolsWorkspace), { loading: WorkspaceLoading });
+const TrainingWorkspace = dynamic(() => import("@/features/training/ui/TrainingWorkspace").then((m) => m.TrainingWorkspace), { loading: WorkspaceLoading });
+const GuideWorkspace = dynamic(() => import("@/features/guide/ui/GuideWorkspace").then((m) => m.GuideWorkspace), { loading: WorkspaceLoading });
+const FeedbackWorkspace = dynamic(() => import("@/features/feedback/ui/FeedbackWorkspace").then((m) => m.FeedbackWorkspace), { loading: WorkspaceLoading });
+const AboutWorkspace = dynamic(() => import("@/features/about/ui/AboutWorkspace").then((m) => m.AboutWorkspace), { loading: WorkspaceLoading });
+const ManagementWorkspace = dynamic(() => import("@/features/management/ui/ManagementWorkspace").then((m) => m.ManagementWorkspace), { loading: WorkspaceLoading });
+const ClanWorkspace = dynamic(() => import("@/app/_shell/ClanWorkspace").then((m) => m.ClanWorkspace), { loading: WorkspaceLoading });
 
 export default function TerminalPage() {
   const t = useT();

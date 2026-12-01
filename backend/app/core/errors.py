@@ -11,6 +11,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.config import settings
 from app.core.i18n import Translator
+from app.core.request_limits import RequestBodyTooLarge
 
 logger = logging.getLogger(__name__)
 
@@ -29,12 +30,14 @@ class AppError(Exception):
         message_key: str | None = None,
         domain: str | None = None,
         params: dict[str, Any] | None = None,
+        headers: dict[str, str] | None = None,
         status_code: int | None = None,
         code: str | None = None,
     ) -> None:
         self.message_key = message_key or type(self).message_key
         self.domain = domain or type(self).domain
         self.params = params or {}
+        self.headers = headers or {}
         self.status_code = status_code or type(self).status_code
         self.code = code or type(self).code
         super().__init__(f"{self.code}:{self.message_key}")
@@ -95,7 +98,7 @@ def register_exception_handlers(app: FastAPI) -> None:
         return JSONResponse(
             status_code=exc.status_code,
             content=_envelope(exc.code, exc.localize(tr), tr.locale, params=exc.params),
-            headers={"Content-Language": tr.locale},
+            headers={**exc.headers, "Content-Language": tr.locale},
         )
 
     @app.exception_handler(RequestValidationError)
@@ -111,6 +114,20 @@ def register_exception_handlers(app: FastAPI) -> None:
                     {"loc": list(e["loc"]), "type": e["type"], "msg": e["msg"]}
                     for e in exc.errors()
                 ],
+            ),
+            headers={"Content-Language": tr.locale},
+        )
+
+    @app.exception_handler(RequestBodyTooLarge)
+    async def _request_too_large(request: Request, exc: RequestBodyTooLarge) -> JSONResponse:
+        tr = _translator(request)
+        return JSONResponse(
+            status_code=413,
+            content=_envelope(
+                "request_too_large",
+                tr.t("errors.request_too_large", limit_mb=exc.limit_mb),
+                tr.locale,
+                params={"limit_mb": exc.limit_mb},
             ),
             headers={"Content-Language": tr.locale},
         )

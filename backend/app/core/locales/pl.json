@@ -9,6 +9,8 @@
     "clan_context_missing": "Nie udało się ustalić klanu dla tego żądania.",
     "clan_scope_violation": "Operacja odrzucona: {entity} należy do innego klanu.",
     "db_unavailable": "Baza danych się budzi – ponów żądanie za kilka sekund.",
+    "rate_limited": "Zbyt wiele żądań. Spróbuj ponownie za {seconds} s.",
+    "request_too_large": "Żądanie jest zbyt duże. Limit wynosi {limit_mb} MB.",
     "war_api_unavailable": "Foxhole War API jest niedostępne – spróbuj później.",
     "pyramid_unknown_items": "Nieznane przedmioty w piramidzie: {codes}",
     "pyramid_no_vehicles": "Pojazdów i konstrukcji nie można dodać do piramidy: {codes}",

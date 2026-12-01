@@ -9,6 +9,8 @@
     "clan_context_missing": "Não foi possível identificar o clã desta requisição.",
     "clan_scope_violation": "Operação recusada: {entity} pertence a outro clã.",
     "db_unavailable": "O banco de dados está acordando — tente de novo em alguns segundos.",
+    "rate_limited": "Muitas solicitações. Tente novamente em {seconds} segundos.",
+    "request_too_large": "A solicitação é grande demais. O limite é {limit_mb} MB.",
     "war_api_unavailable": "A Foxhole War API está indisponível — tente de novo mais tarde.",
     "pyramid_unknown_items": "Itens desconhecidos na pirâmide: {codes}",
     "pyramid_no_vehicles": "Veículos e estruturas não podem entrar na pirâmide: {codes}",

@@ -1867,4 +1867,7 @@ export const pt: Partial<Record<MessageKey, string>> = {
   "guide.shot.next": "Ecrã seguinte",
   "guide.shot.notes": "Notas do ecrã",
   "guide.shot.notesTitle": "O que pode fazer aqui",
+  "common.skipToContent": "Ir para o conteúdo",
+  "training.zoomImage": "Ampliar imagem",
+  "training.image": "Imagem do curso",
 };

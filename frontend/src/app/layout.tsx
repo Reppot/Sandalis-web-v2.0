@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import "@/app/globals.css";
 import { AppProviders } from "@/app/providers";
 import { THEME_INIT_SCRIPT } from "@/shared";
@@ -69,16 +70,17 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html lang="ru" data-theme="dark" data-skin="red" suppressHydrationWarning>
       <head>
         {/* тема до первой отрисовки — без мерцания */}
-        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="antialiased">
         <AsciiBackdrop />
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD) }} />
+        <script nonce={nonce} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD) }} />
         {/* терминал рисуется на клиенте — краткое описание в HTML для поисковиков и экранных читалок */}
         <header className="sr-only">
           <h1>Chronum — Foxhole Logi: инструменты логистики и локальный сканер складов</h1>

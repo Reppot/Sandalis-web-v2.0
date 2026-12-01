@@ -10,7 +10,7 @@ on:
       - "backend/**"
       - ".github/workflows/chronum-release.yml"
   push:
-    tags: ["v0.1.47"]
+    tags: ["v*"]
   workflow_dispatch:
     inputs:
       publish:
@@ -25,8 +25,43 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Validate release version
+        id: meta
+        shell: pwsh
+        env:
+          SHOULD_PUBLISH: ${{ inputs.publish }}
+        run: |
+          $desktop = Get-Content "desktop/package.json" -Raw | ConvertFrom-Json
+          $desktopLock = Get-Content "desktop/package-lock.json" -Raw | ConvertFrom-Json
+          $light = Get-Content "desktop-light/package.json" -Raw | ConvertFrom-Json
+          $lightLock = Get-Content "desktop-light/package-lock.json" -Raw | ConvertFrom-Json
+          $tauri = Get-Content "desktop-light/src-tauri/tauri.conf.json" -Raw | ConvertFrom-Json
+          $cargo = Get-Content "desktop-light/src-tauri/Cargo.toml" -Raw
+          $cargoVersion = [regex]::Match($cargo, '(?m)^version\s*=\s*"([^"]+)"').Groups[1].Value
+          $versions = @($desktop.version, $desktopLock.version, $light.version, $lightLock.version, $tauri.version, $cargoVersion) | Select-Object -Unique
+          if ($versions.Count -ne 1 -or [string]::IsNullOrWhiteSpace($desktop.version)) {
+            throw "Chronum product versions do not match: $($versions -join ', ')"
+          }
+          $version = $desktop.version
+          if ($env:GITHUB_REF_TYPE -eq "tag" -and $env:GITHUB_REF_NAME -ne "v$version") {
+            throw "Release tag $env:GITHUB_REF_NAME does not match product version v$version"
+          }
+          $releaseNotes = "desktop/release-notes/$version.md"
+          if (($env:GITHUB_REF_TYPE -eq "tag" -or $env:SHOULD_PUBLISH -eq "true") -and -not (Test-Path $releaseNotes)) {
+            throw "Release notes are missing: $releaseNotes"
+          }
+          if ($env:GITHUB_EVENT_NAME -eq "workflow_dispatch" -and $env:SHOULD_PUBLISH -eq "true") {
+            $existingTag = git ls-remote --tags origin "refs/tags/v$version"
+            if ($existingTag) {
+              throw "Tag v$version already exists. Bump all client versions before publishing a new release."
+            }
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
 
       - uses: actions/setup-node@v4
         with:
@@ -64,14 +99,15 @@ jobs:
       - name: Stage release files and checksums
         shell: pwsh
         run: |
+          $version = "${{ steps.meta.outputs.version }}"
           $stage = Join-Path $env:GITHUB_WORKSPACE "release-artifacts"
           New-Item -ItemType Directory -Path $stage -Force | Out-Null
-          Copy-Item "desktop/release/Chronum-Setup-0.1.47.exe" $stage
-          Copy-Item "desktop/release/Chronum-Setup-0.1.47.exe.blockmap" $stage
+          Copy-Item "desktop/release/Chronum-Setup-$version.exe" $stage
+          Copy-Item "desktop/release/Chronum-Setup-$version.exe.blockmap" $stage
           Copy-Item "desktop/release/latest.yml" $stage
           $light = Get-ChildItem "desktop-light/src-tauri/target/release/bundle/nsis" -Filter "*.exe" | Select-Object -First 1
           if (-not $light) { throw "Chronum Light NSIS installer was not produced" }
-          Copy-Item $light.FullName (Join-Path $stage "Chronum-Light-Setup-0.1.47.exe")
+          Copy-Item $light.FullName (Join-Path $stage "Chronum-Light-Setup-$version.exe")
           $lines = Get-ChildItem $stage -File | Where-Object Name -ne "SHA256SUMS.txt" | Sort-Object Name | ForEach-Object {
             $hash = (Get-FileHash -Algorithm SHA256 $_.FullName).Hash.ToLowerInvariant()
             "$hash  $($_.Name)"
@@ -80,12 +116,12 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: chronum-0.1.47-windows
+          name: chronum-${{ steps.meta.outputs.version }}-windows
           path: release-artifacts/*
           if-no-files-found: error
 
   publish:
-    if: startsWith(github.ref, 'refs/tags/v0.1.47') || inputs.publish == true
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.publish == true
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -94,13 +130,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: chronum-0.1.47-windows
+          name: chronum-${{ needs.build.outputs.version }}-windows
           path: release-artifacts
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.1.47
-          name: Chronum 0.1.47
-          body_path: desktop/release-notes/0.1.47.md
+          tag_name: v${{ needs.build.outputs.version }}
+          name: Chronum ${{ needs.build.outputs.version }}
+          body_path: desktop/release-notes/${{ needs.build.outputs.version }}.md
           draft: false
           prerelease: false
           files: release-artifacts/*

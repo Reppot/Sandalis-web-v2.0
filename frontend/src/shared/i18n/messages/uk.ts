@@ -1867,4 +1867,7 @@ export const uk: Partial<Record<MessageKey, string>> = {
   "guide.shot.next": "Наступний екран",
   "guide.shot.notes": "Примітки до екрана",
   "guide.shot.notesTitle": "Що тут можна зробити",
+  "common.skipToContent": "Перейти до вмісту",
+  "training.zoomImage": "Збільшити зображення",
+  "training.image": "Зображення курсу",
 };

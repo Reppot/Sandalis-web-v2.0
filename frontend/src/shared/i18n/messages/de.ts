@@ -1867,4 +1867,7 @@ export const de: Partial<Record<MessageKey, string>> = {
   "guide.shot.next": "Nächster Bildschirm",
   "guide.shot.notes": "Hinweise zum Bildschirm",
   "guide.shot.notesTitle": "Was Sie hier tun können",
+  "common.skipToContent": "Zum Inhalt springen",
+  "training.zoomImage": "Bild vergrößern",
+  "training.image": "Kursbild",
 };

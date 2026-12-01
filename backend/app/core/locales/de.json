@@ -9,6 +9,8 @@
     "clan_context_missing": "Der Clan für diese Anfrage konnte nicht ermittelt werden.",
     "clan_scope_violation": "Vorgang abgelehnt: {entity} gehört zu einem anderen Clan.",
     "db_unavailable": "Die Datenbank startet gerade – versuch es in ein paar Sekunden noch einmal.",
+    "rate_limited": "Zu viele Anfragen. Bitte versuche es in {seconds} Sekunden erneut.",
+    "request_too_large": "Die Anfrage ist zu groß. Das Limit beträgt {limit_mb} MB.",
     "war_api_unavailable": "Die Foxhole War API ist nicht erreichbar – versuch es später noch einmal.",
     "pyramid_unknown_items": "Unbekannte Gegenstände in der Pyramide: {codes}",
     "pyramid_no_vehicles": "Fahrzeuge und Strukturen können nicht zur Pyramide hinzugefügt werden: {codes}",

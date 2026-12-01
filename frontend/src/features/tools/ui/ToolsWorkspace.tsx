@@ -1,31 +1,15 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import { useContent, type ExternalToolPayload } from "@/entities/content";
 import { recipeApi, type Recipe } from "@/entities/recipe";
-import { Icon, Loading, STORAGE_KEYS, errorText, readStorage, UiGlyph, cn, useNotify, useT, writeStorage, type MessageKey, type UiIcon } from "@/shared";
-import { FactoryCalculator } from "@/features/tools/ui/FactoryCalculator";
-import { RefineryCalculator } from "@/features/tools/ui/RefineryCalculator";
-import { FacilityCalculator } from "@/features/tools/ui/FacilityCalculator";
+import { Icon, Loading, STORAGE_KEYS, errorText, readStorage, UiGlyph, cn, useNotify, useT, writeStorage, type MessageKey } from "@/shared";
+import { TOOL_CALCULATORS, type ToolModule } from "@/features/tools/model";
 
-/** Модуль терминала на витрине «Инструментов». render — содержимое модуля (из page.tsx: Заказы, Пирамида, Коды). */
-export interface ToolModule {
-  id: string;
-  icon: UiIcon;
-  label: MessageKey;
-  render?: () => React.ReactNode;
-  /** Работает на данных клана (склады, рапорты) — показываем бейдж. */
-  clanData?: boolean;
-  isNew?: boolean;
-}
-
-/** Калькуляторы — модули без данных клана; page.tsx показывает их и в боковом меню. */
-export const TOOL_CALCULATORS: ToolModule[] = [
-  { id: "facility", icon: "facility", label: "tools.facility", isNew: true },
-  { id: "mpf", icon: "mpf", label: "tools.mpf" },
-  { id: "factory", icon: "factory", label: "tools.factory" },
-  { id: "refinery", icon: "refinery", label: "tools.refinery" },
-];
+const FactoryCalculator = dynamic(() => import("@/features/tools/ui/FactoryCalculator").then((m) => m.FactoryCalculator));
+const RefineryCalculator = dynamic(() => import("@/features/tools/ui/RefineryCalculator").then((m) => m.RefineryCalculator));
+const FacilityCalculator = dynamic(() => import("@/features/tools/ui/FacilityCalculator").then((m) => m.FacilityCalculator));
 
 const card = (id: string, key: "tagline" | "f1" | "f2" | "f3") => `tools.card.${id}.${key}` as MessageKey;
 

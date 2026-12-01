@@ -12,6 +12,7 @@ from app.models.report_event import ReportEvent
 from app.models.game_award import GameAward
 from app.models.audit import AuditEntry
 from app.models.push import PushSubscription
+from app.models.rate_limit import ApiRateLimitBucket
 from app.models.feedback import Feedback
 from app.models.order import Order, OrderStatus
 from app.models.rbac import Clan, ClanApiToken, ClanMembership, User
@@ -24,7 +25,7 @@ from app.models.timer import Timer, TimerEvent
 
 __all__ = [
     "Base", "ClanScopedMixin", "TimestampMixin", "UUIDPkMixin",
-    "AppContent", "CatalogItem", "ClanPlan", "ClanCourse", "ClanMail", "ReportEvent",
+    "AppContent", "CatalogItem", "ClanPlan", "ClanCourse", "ClanMail", "ReportEvent", "ApiRateLimitBucket",
     "GameAward", "AuditEntry", "PushSubscription", "ClanOperation", "Feedback", "Order", "OrderStatus",
     "Clan", "ClanApiToken", "DiscordSetup", "DesktopAuthHandoff", "ClanInviteCode", "ClanMembership", "ClanSettings", "User",
     "OrderReport", "OrderReportLine", "ReportContribution", "ReportContributionLine", "ProductionRecipe", "ReportStatus",

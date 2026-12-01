@@ -6,7 +6,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: sandalis
-      POSTGRES_PASSWORD: sandalis
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in a local .env file}
       POSTGRES_DB: sandalis
     ports:
       - "127.0.0.1:5432:5432"
@@ -27,23 +27,26 @@ services:
       db:
         condition: service_healthy
     environment:
-      DATABASE_URL: "postgresql+asyncpg://sandalis:sandalis@db:5432/sandalis"
-      DEBUG: "true"
-      ACCESS_TOKENS_JSON: '{"DEV_TOKEN":{"discord_id":"1000","role":"admin","username":"DevAdmin"}}'
+      ENV: local
+      DATABASE_URL: "postgresql+asyncpg://sandalis:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in a local .env file}@db:5432/sandalis"
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in a local .env file}
+    command: ["sh", "-c", "python -m alembic upgrade head && python -m app.seed && python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1"]
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
 
   web:
     build:
       context: ..
       dockerfile: infra/Dockerfile.web
+      args:
+        BACKEND_URL: "http://api:8000"
     restart: unless-stopped
     depends_on:
       - api
     environment:
       NEXT_PUBLIC_API_URL: "http://localhost:8000"
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
 
 volumes:
   pgdata:

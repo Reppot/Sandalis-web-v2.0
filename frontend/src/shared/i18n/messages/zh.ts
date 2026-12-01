@@ -1867,4 +1867,7 @@ export const zh: Partial<Record<MessageKey, string>> = {
   "guide.shot.next": "下一屏",
   "guide.shot.notes": "屏幕说明",
   "guide.shot.notesTitle": "可在此执行的操作",
+  "common.skipToContent": "跳转到内容",
+  "training.zoomImage": "放大图片",
+  "training.image": "课程图片",
 };
