@@ -26,7 +26,7 @@ def test_ended_war_notifies_owner_even_when_scoring_is_disabled(db, monkeypatch)
             with clan_scope("CLAN_A"):
                 session.add(ClanMembership(user_id="owner-1", role=ClanRole.OWNER, is_active=True))
                 session.add(ClanSettings(clan_id="CLAN_A", game_settings={"enabled": False}))
-                    await session.commit()
+                await session.commit()
 
         await game_notify.check_clan("CLAN_A")
         await game_notify.check_clan("CLAN_A")
