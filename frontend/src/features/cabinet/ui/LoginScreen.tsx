@@ -229,7 +229,7 @@ const ServerPicker: React.FC<{
       <ul data-guide="setup-guilds" className="auth-servers scroll-area">
         {setup.guilds.map((g) => (
           <li key={g.id}>
-            <button type="button" className="auth-server" disabled={busy} onClick={() => onPick({ guildId: g.id })}>
+            {g.clanId ? <button type="button" className="auth-server" disabled={busy} onClick={() => onPick({ guildId: g.id })}>
               {g.iconUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={g.iconUrl} alt="" width={40} height={40} className="auth-server-icon" />
@@ -241,7 +241,18 @@ const ServerPicker: React.FC<{
                 <span className={`block text-xs ${g.clanId ? "text-accent" : "text-muted"}`}>{g.clanId ? t("setup.linked") : t("setup.newClan")}</span>
               </span>
               <Icon name="chevronRight" size={18} className="text-fg-3" />
-            </button>
+            </button> : <div className="auth-server items-start">
+              {g.iconUrl ? <img src={g.iconUrl} alt="" width={40} height={40} className="auth-server-icon" /> : <span className="auth-server-icon auth-server-letter">{g.name.charAt(0).toUpperCase()}</span>}
+              <span className="min-w-0 flex-1 text-left">
+                <span className="block truncate text-sm text-fg">{g.name}</span>
+                <span className="block text-xs text-muted">{t("setup.newClan")}</span>
+                <span className="mt-2 block text-xs text-fg-3">{t("setup.chooseFaction")}</span>
+                <span className="mt-2 flex flex-wrap gap-2">
+                  <button type="button" className="btn h-8 min-h-0 px-3 text-xs" disabled={busy} onClick={() => onPick({ guildId: g.id, faction: "wardens" })}>{t("faction.wardens")}</button>
+                  <button type="button" className="btn h-8 min-h-0 px-3 text-xs" disabled={busy} onClick={() => onPick({ guildId: g.id, faction: "colonials" })}>{t("faction.colonials")}</button>
+                </span>
+              </span>
+            </div>}
           </li>
         ))}
       </ul>

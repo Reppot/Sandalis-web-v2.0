@@ -33,12 +33,12 @@ def test_stockpile_crud_items_tenancy_rbac(db):
             sid = created["stockpile"]["id"]
             assert "clan_id" not in created["stockpile"]
 
-            # имя уникально внутри клана -> 409 (ru)
-            dup = await c.post(f"{API}/stockpiles",
-                               json={"name": "Main", "region": "X"}, headers=ru)
-            assert dup.status_code == 409
-            assert dup.json()["error"]["message"] == \
-                "Склад с именем «Main» уже существует."
+            # одинаковые игровые названия допустимы в разных гексах
+            same_name = await c.post(f"{API}/stockpiles",
+                                     json={"name": "Main", "region": "Callahan's Passage"}, headers=ru)
+            assert same_name.status_code == 201, same_name.text
+            second_id = same_name.json()["stockpile"]["id"]
+            assert second_id != sid
 
             # --- items -------------------------------------------------------
             up = await c.post(f"{API}/stockpiles/{sid}/items",
@@ -57,8 +57,8 @@ def test_stockpile_crud_items_tenancy_rbac(db):
             assert d["items"][0]["item_code"] == "rifle"
 
             listed = await c.get(f"{API}/stockpiles", headers=admin_a)
-            assert listed.json()["total"] == 1
-            assert listed.json()["items"][0]["total_quantity"] == 3
+            assert listed.json()["total"] == 2
+            assert next(item for item in listed.json()["items"] if item["id"] == sid)["total_quantity"] == 3
 
             # неизвестный предмет каталога -> 404 домена catalog (ru)
             nope = await c.post(f"{API}/stockpiles/{sid}/items",
@@ -101,6 +101,7 @@ def test_stockpile_crud_items_tenancy_rbac(db):
                                    headers=admin_a)).status_code == 204
             assert (await c.get(f"{API}/stockpiles/{sid}",
                                 headers=admin_a)).status_code == 404
+            assert (await c.get(f"{API}/stockpiles/{second_id}", headers=admin_a)).status_code == 200
 
     run(main())
 

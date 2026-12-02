@@ -7,6 +7,7 @@
     "name_taken": "Sklad s názvem „{name}“ již existuje.",
     "scan_duplicate": "Sken obsahuje duplicitní záznam skladu.",
     "scan_name_conflict": "Tento herní název skladu už používá jiný klanový sklad. Přejmenujte záznam nebo vyřešte konflikt.",
+    "scan_identity_conflict": "Herní sklad s tímto typem, hexem a souřadnicemi už byl přidán.",
     "synced": "Sklad „{name}“ synchronizován: položek {count}."
   },
   "scan": {

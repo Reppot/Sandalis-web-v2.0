@@ -265,7 +265,7 @@ class AuthService:
         return options, memberships
 
     async def claim_guild(
-        self, *, user_id: str, display_name: str, guild: dict
+        self, *, user_id: str, display_name: str, guild: dict, faction: str | None = None
     ) -> tuple[ClanMembership, str]:
         """Владелец сервера становится owner клана этого сервера.
 
@@ -280,7 +280,9 @@ class AuthService:
             if clan is None:
                 clan = await self.session.get(Clan, guild["id"])
             if clan is None:
-                clan = Clan(id=guild["id"], name=guild["name"] or guild["id"])
+                if faction not in {"wardens", "colonials"}:
+                    raise ValueError("A faction must be selected when creating a clan")
+                clan = Clan(id=guild["id"], name=guild["name"] or guild["id"], faction=faction)
                 self.session.add(clan)
             clan.discord_guild_id = guild["id"]
             clan.name = guild["name"] or clan.name

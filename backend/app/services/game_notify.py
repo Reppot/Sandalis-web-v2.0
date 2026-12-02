@@ -13,17 +13,18 @@ import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from app.core.config import settings
 from app.core.db import AsyncSessionLocal
 from app.services.singleton_jobs import run_singleton_pass
 from app.core.i18n import Translator
+from app.core.permissions import ClanRole
 from app.core.tenancy import bind_session_to_clan, bypass_clan_filter, set_current_clan_id
 from app.models.clan_settings import ClanSettings
 from app.models.game_award import GameAward
 from app.models.mail import ClanMail
-from app.models.report import ReportContribution
+from app.models.rbac import Clan, ClanMembership
 from app.services import discord_bot
 from app.services import gamification as game
 from app.services.war_api import current_war
@@ -70,6 +71,7 @@ ROLE_CHANGES_PER_PASS = 25
 # PostgreSQL's clock may differ slightly from the API host's clock. Keep recent
 # DB-generated contributions in the closing season when that skew is small.
 MAX_DB_CLOCK_SKEW = timedelta(minutes=5)
+SCORING_VERSION = 2
 
 
 def _parse(ts: Any) -> datetime | None:
@@ -87,18 +89,29 @@ async def check_clan(clan_id: str, now: datetime | None = None) -> int:
         set_current_clan_id(clan_id)
         bind_session_to_clan(session, clan_id)
         cs = (await session.execute(select(ClanSettings))).scalar_one_or_none()
+        state = dict(cs.game_state or {}) if cs else {}
+        war = await current_war() or {}
+        t = Translator(locale=(cs.discord_locale if cs else None) or settings.DEFAULT_LOCALE, default_domain="reports")
+        cs, faction_notice = await _queue_faction_reminder(session, clan_id, cs, state, war)
+        if cs is not None:
+            cs.game_state = state
         cfg = game.settings_of(cs)
         if not cfg["enabled"]:
+            if faction_notice:
+                await session.commit()
             return 0
         game.forget(clan_id)
         items, names = await game.credits(session, clan_id)
         if not items:
+            if faction_notice:
+                await session.commit()
             return 0
-        war = await current_war() or {}
         war_no = war.get("warNumber")
         start = war.get("conquestStartTime")
         since = datetime.fromtimestamp(start / 1000, UTC) if isinstance(start, (int, float)) else None
         badge_map = game.badges(items, since)
+        if cs is not None and state.get("scoring_version") != SCORING_VERSION:
+            await _rebaseline_scoring(session, clan_id, cs, state, items, names, now)
         rows = (await session.execute(select(GameAward.user_id, GameAward.key))).all()
         have = {(u, k) for u, k in rows}
         first_run = not have
@@ -119,9 +132,7 @@ async def check_clan(clan_id: str, now: datetime | None = None) -> int:
             for uid, key in fresh:
                 session.add(ClanMail(clan_id=clan_id, recipient_id=uid, sender_id="system", sender_name="SINDARIS",
                                      kind="game_award", payload={"key": key}))
-        t = Translator(locale=(cs.discord_locale if cs else None) or settings.DEFAULT_LOCALE, default_domain="reports")
         posts: list[dict[str, Any]] = []
-        state = dict(cs.game_state or {}) if cs else {}
 
         # сезон = война Foxhole: сменилась война — итоги прошлой в Зал славы
         if cs and war_no:
@@ -180,6 +191,89 @@ async def check_clan(clan_id: str, now: datetime | None = None) -> int:
         if cs and cfg["league_roles"] and discord_bot.enabled():
             await sync_league_roles(session, clan_id, cs, badge_map, t)
         return len(fresh)
+
+
+def _war_finished(war: dict[str, Any]) -> bool:
+    """Only the two documented winners represent a completed Foxhole war."""
+    return str(war.get("winner") or "").upper() in {"WARDENS", "COLONIALS"}
+
+
+async def _queue_faction_reminder(
+    session: Any,
+    clan_id: str,
+    cs: ClanSettings | None,
+    state: dict[str, Any],
+    war: dict[str, Any],
+) -> tuple[ClanSettings | None, bool]:
+    """Queue one owner notification per ended war, even if scoring is disabled."""
+    war_no = war.get("warNumber")
+    if not war_no or not _war_finished(war) or state.get("faction_reminder_war") == war_no:
+        return cs, False
+
+    owners = (await session.execute(
+        select(ClanMembership.user_id).where(
+            ClanMembership.role == ClanRole.OWNER,
+            ClanMembership.is_active.is_(True),
+        )
+    )).scalars().all()
+    if not owners:
+        return cs, False
+
+    if cs is None:
+        cs = ClanSettings(clan_id=clan_id)
+        session.add(cs)
+        await session.flush()
+    clan_name = (await session.execute(select(Clan.name).where(Clan.id == clan_id))).scalar_one_or_none()
+    for user_id in owners:
+        session.add(ClanMail(
+            clan_id=clan_id,
+            recipient_id=user_id,
+            sender_id="system",
+            sender_name="SINDARIS",
+            kind="faction_select",
+            payload={"war": war_no, "clan": clan_name or clan_id},
+        ))
+    state["faction_reminder_war"] = war_no
+    return cs, True
+
+
+async def _rebaseline_scoring(
+    session: Any,
+    clan_id: str,
+    cs: ClanSettings,
+    state: dict[str, Any],
+    items: list[game.Credit],
+    names: dict[str, str],
+    baseline_at: datetime,
+) -> None:
+    """Refresh stored league awards and season summaries after a scoring rule change.
+
+    Contribution rows remain the source of truth; `game.credits` recomputes their points.
+    Rebuilt league awards are inserted silently so the change doesn't send fake promotions.
+    """
+    await session.execute(delete(GameAward).where(
+        GameAward.clan_id == clan_id,
+        GameAward.key.like("league:%"),
+    ))
+    badges = game.badges(items, None)
+    for user_id, badge in badges.items():
+        tier_index = next(i for i, (tier, _) in enumerate(game.LEAGUES) if tier == badge["tier"])
+        for tier, _ in game.LEAGUES[1:tier_index + 1]:
+            session.add(GameAward(
+                clan_id=clan_id, user_id=user_id, key=f"league:{tier}", created_at=baseline_at,
+            ))
+
+    refreshed_hall = []
+    for entry in cs.game_hall or []:
+        updated = dict(entry)
+        until = _parse(updated.get("until"))
+        if until is not None:
+            since = _parse(updated.get("since"))
+            updated["top"] = game.season_top(items, since, until, names)
+        refreshed_hall.append(updated)
+    cs.game_hall = refreshed_hall[:20]
+    state["scoring_version"] = SCORING_VERSION
+    state["scoring_rebased_at"] = baseline_at.isoformat()
 
 
 async def sync_league_roles(session: Any, clan_id: str, cs: ClanSettings, badge_map: dict[str, dict[str, Any]], t: Translator) -> int:
@@ -242,9 +336,14 @@ async def digest_message(session: Any, clan_id: str, items: list[game.Credit], n
     streaks = sorted(((u, game.streak(items, u)["current"]) for u in {c.user_id for c in items}), key=lambda x: -x[1])
     if streaks and streaks[0][1] >= 3:
         lines.append(t.t("game.digest_streak", name=names.get(streaks[0][0], streaks[0][0]), n=streaks[0][1]))
-    rows = (await session.execute(
-        select(GameAward.user_id, GameAward.key).where(GameAward.created_at >= start, GameAward.key.like("league:%"))
-    )).all()
+    league_stmt = select(GameAward.user_id, GameAward.key).where(
+        GameAward.created_at >= start,
+        GameAward.key.like("league:%"),
+    )
+    rebased_at = _parse((cs.game_state or {}).get("scoring_rebased_at")) if cs else None
+    if rebased_at is not None:
+        league_stmt = league_stmt.where(GameAward.created_at > rebased_at)
+    rows = (await session.execute(league_stmt)).all()
     ups = [f"{names.get(u, u)} → {t.t('game.tier.' + k.split(':')[1])}" for u, k in rows]
     if ups:
         lines.append(t.t("game.digest_leagues", list=", ".join(ups[:10])))
@@ -269,11 +368,11 @@ async def digest_message(session: Any, clan_id: str, items: list[game.Credit], n
 
 
 async def watch() -> None:
-    """Фоновый цикл (main.lifespan): все кланы, где есть вклады в заказы."""
+    """Фоновый цикл: все активные кланы, включая новые без заказов, в одном процессе."""
     async def run_pass() -> None:
         async with AsyncSessionLocal() as session:
             with bypass_clan_filter():
-                clans = (await session.execute(select(ReportContribution.clan_id).distinct())).scalars().all()
+                clans = (await session.execute(select(Clan.id).where(Clan.is_active.is_(True)))).scalars().all()
         for clan_id in clans:
             try:
                 await check_clan(clan_id)

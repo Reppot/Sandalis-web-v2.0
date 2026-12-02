@@ -150,6 +150,7 @@ async def stockpile_contents(
         .where(StockpileItem.stockpile_id.in_(wanted[:200]))
         .order_by(StockpileItem.item_code)
     )).scalars().all()
+    items = await service.visible_items(items)
     brief = await service.catalog_brief(i.item_code for i in items)
     out: dict[str, list[StockpileItemRead]] = {str(w): [] for w in wanted[:200]}
     for i in items:

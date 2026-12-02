@@ -16,6 +16,7 @@ foxholestats.com). Картинки регионов — Images/Maps из реп
 from __future__ import annotations
 
 import asyncio
+import re
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -63,6 +64,34 @@ GRID: Final[dict[str, tuple[int, int]]] = {
 def map_slug(key: str) -> str:
     """DeadLandsHex -> deadlands (имя картинки и ключ раскладки)."""
     return region_slug(key.removesuffix("Hex"))
+
+
+def _local_region_key(slug: str) -> str:
+    """Build a stable War API-style key from the local map's known region name."""
+    if slug == "deadlands":
+        return "DeadLandsHex"
+    name = region_name(f"{slug}Hex")
+    words = re.findall(r"[a-z0-9]+", name, flags=re.IGNORECASE)
+    return "".join(word[:1].upper() + word[1:] for word in words) + "Hex"
+
+
+def _local_overview() -> dict[str, Any]:
+    """Static planning map from shipped assets; never invent structures or ownership."""
+    regions = []
+    for slug, (col, row) in GRID.items():
+        key = _local_region_key(slug)
+        regions.append({
+            "key": key, "slug": slug, "name": region_name(key),
+            "col": col, "row": row, "items": [], "labels": [],
+        })
+    now = datetime.now(UTC)
+    return {
+        "war_number": None, "phase": "unknown", "availability": "offline",
+        "winner": None, "updated_at": now.isoformat(),
+        "next_update_at": (now + timedelta(seconds=RETRY_AFTER)).isoformat(),
+        "regions": sorted(regions, key=lambda r: (r["row"], r["col"])),
+        "source": "local-map-assets",
+    }
 
 
 @dataclass
@@ -248,6 +277,7 @@ async def _build() -> dict[str, Any]:
     return {
         "war_number": war.get("warNumber"),
         "phase": "resistance" if resistance else "conquest",
+        "availability": "live",
         "winner": TEAMS.get(str(war.get("winner"))),
         "updated_at": now.isoformat(),
         "next_update_at": (now + timedelta(seconds=RESISTANCE_TTL if resistance else SNAPSHOT_TTL)).isoformat(),
@@ -279,6 +309,7 @@ async def _build_overview() -> dict[str, Any]:
     return {
         "war_number": war.get("warNumber"),
         "phase": "resistance" if resistance else "conquest",
+        "availability": "live",
         "winner": TEAMS.get(str(war.get("winner"))),
         "updated_at": now.isoformat(),
         "next_update_at": (now + timedelta(seconds=RESISTANCE_TTL if resistance else SNAPSHOT_TTL)).isoformat(),
@@ -295,22 +326,27 @@ async def world_map_overview() -> dict[str, Any]:
         if _overview_snap.data is not None and (
             now - _overview_snap.built < ttl or (_overview_snap.failed is not None and now - _overview_snap.failed < RETRY_AFTER)
         ):
+            if _overview_snap.failed is not None and _overview_snap.data.get("availability") == "live":
+                return {**_overview_snap.data, "availability": "stale"}
             return _overview_snap.data
         try:
             _overview_snap.data, _overview_snap.built, _overview_snap.failed = await _build_overview(), now, None
         except (httpx.HTTPError, ValueError):
             if _overview_snap.data is None:
-                raise
+                _overview_snap.data = _local_overview()
+                _overview_snap.built = now
             _overview_snap.failed = now
+        if _overview_snap.failed is not None and _overview_snap.data.get("availability") == "live":
+            return {**_overview_snap.data, "availability": "stale"}
         return _overview_snap.data
 
 
 async def world_map_regions(keys: list[str]) -> dict[str, Any]:
     """Возвращает постройки только для запрошенных гексов; остальные не опрашиваются."""
     overview = await world_map_overview()
-    wanted = set(keys)
-    available = {region["key"]: region for region in overview["regions"] if region["key"] in wanted}
-    if not available or overview["phase"] == "resistance":
+    wanted = {map_slug(key) for key in keys}
+    available = {region["key"]: region for region in overview["regions"] if region["slug"] in wanted}
+    if not available or overview["phase"] != "conquest" or overview["availability"] != "live":
         return {**overview, "regions": list(available.values())}
 
     async with get_http_client() as client:
@@ -334,7 +370,14 @@ async def world_map_regions(keys: list[str]) -> dict[str, Any]:
                 })
             return {**base, "items": items}
 
+    try:
         details = await asyncio.gather(*(load(key) for key in available))
+    except (httpx.HTTPError, ValueError):
+        return {
+            **overview,
+            "availability": "stale",
+            "regions": [{**region, "items": []} for region in available.values()],
+        }
     return {**overview, "regions": details}
 
 
@@ -362,13 +405,18 @@ async def world_map() -> dict[str, Any]:
         if _snap.data is not None and (
             now - _snap.built < ttl or (_snap.failed is not None and now - _snap.failed < RETRY_AFTER)
         ):
+            if _snap.failed is not None and _snap.data.get("availability") == "live":
+                return {**_snap.data, "availability": "stale"}
             return _snap.data
         try:
             _snap.data, _snap.built, _snap.failed = await _build(), now, None
         except (httpx.HTTPError, ValueError):
             if _snap.data is None:
-                raise
+                _snap.data = _local_overview()
+                _snap.built = now
             _snap.failed = now
+        if _snap.failed is not None and _snap.data.get("availability") == "live":
+            return {**_snap.data, "availability": "stale"}
         return _snap.data
 
 

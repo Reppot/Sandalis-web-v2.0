@@ -81,3 +81,43 @@ def test_points_board_badges_profile(db, monkeypatch):
 
 
     run(main())
+
+
+def test_loose_raw_materials_use_normalized_scoring_and_recalculate_history(db, monkeypatch):
+    async def fake_war() -> dict:
+        return {"warNumber": 142, "conquestStartTime": datetime.now(UTC).timestamp() * 1000}
+
+    monkeypatch.setattr(game_api, "current_war", fake_war)
+    game.forget("CLAN_A")
+
+    async def main() -> None:
+        await seed_clan("CLAN_A")
+        await seed_clan("CLAN_B", "Bravo")
+        from app.models.catalog import CatalogItem
+        from app.core.db import AsyncSessionLocal
+
+        async with AsyncSessionLocal() as session:
+            session.add(CatalogItem(code="Components", name="Components", english_name="Components",
+                                    category="materials", is_active=True, faction="neutral"))
+            await session.commit()
+
+        author, driver = auth("author"), auth("driver")
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+            created = await c.post(f"{API}/reports", headers=author, json={"title": "Components", "lines": [
+                {"name": "Components", "item_code": "Components", "quantity": 50_000, "unit": "unit"},
+            ]})
+            assert created.status_code == 201, created.text
+            report = created.json()["report"]
+            progress = await c.post(f"{API}/reports/{report['id']}/progress", headers=driver, json={
+                "lines": [{"line_id": report["lines"][0]["id"], "quantity": 50_000}],
+            })
+            assert progress.status_code == 201, progress.text
+
+            # The delivery itself is 500 points (1 per 100 loose pieces). Closing
+            # the completed line keeps its separate 5-point completion bonus.
+            game.forget("CLAN_A")
+            result = await c.get(f"{API}/clan/game", headers=driver, params={"period": "all"})
+            assert result.status_code == 200, result.text
+            assert [(row["user_id"], row["value"]) for row in result.json()["rows"]] == [("driver", 505.0)]
+
+    run(main())

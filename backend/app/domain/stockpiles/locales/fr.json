@@ -7,6 +7,7 @@
     "name_taken": "Une réserve nommée « {name} » existe déjà.",
     "scan_duplicate": "L’analyse contient un doublon de dépôt.",
     "scan_name_conflict": "Un autre dépôt du clan utilise déjà ce nom en jeu. Renommez l’entrée ou résolvez le conflit.",
+    "scan_identity_conflict": "Un dépôt du jeu avec ce type, cet hexagone et ces coordonnées existe déjà.",
     "synced": "Réserve « {name} » synchronisée : {count} lignes."
   },
   "scan": {

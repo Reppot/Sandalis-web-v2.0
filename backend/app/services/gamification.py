@@ -30,7 +30,7 @@ from app.models.report import OrderReport, ReportContribution, ReportStatus
 from app.models.timer import TimerEvent
 
 POINTS: Final[dict[str, float]] = {
-    "crate": 1, "unit": 5, "line_done": 5, "reserve": 15, "reserve_save": 30, "attend": 5, "order_done": 2,
+    "crate": 1, "unit": 5, "material_unit": 1, "line_done": 5, "reserve": 15, "reserve_save": 30, "attend": 5, "order_done": 2,
 }
 MULT: Final[dict[str, float]] = {"on_time": 1.25, "operation": 1.5, "high": 1.2, "own": 0.5}
 SAVE_WINDOW_SEC: Final[int] = 2 * 3600
@@ -114,6 +114,13 @@ async def credits(session: AsyncSession, clan_id: str) -> tuple[list[Credit], di
             excluded.add(uid)
 
     reports = {r.id: r for r in (await session.execute(select(OrderReport))).scalars().all()}
+    from app.models.catalog import CatalogItem
+    item_codes = {line.item_code for report in reports.values() for line in report.lines if line.item_code}
+    categories = {}
+    if item_codes:
+        categories = dict((await session.execute(
+            select(CatalogItem.code, CatalogItem.category).where(CatalogItem.code.in_(item_codes))
+        )).all())
     ops = (await session.execute(select(ClanOperation))).scalars().all()
     # заказ → (дата ближайшей операции, её id)
     op_date: dict[str, tuple[date, str]] = {}
@@ -133,6 +140,7 @@ async def credits(session: AsyncSession, clan_id: str) -> tuple[list[Credit], di
     out: list[Credit] = []
     remaining = {line.id: line.quantity for r in reports.values() for line in r.lines}
     unit_of = {line.id: line.unit for r in reports.values() for line in r.lines}
+    category_of = {line.id: categories.get(line.item_code) for r in reports.values() for line in r.lines}
     contributions = (await session.execute(
         select(ReportContribution).order_by(ReportContribution.created_at.asc(), ReportContribution.id.asc())
     )).scalars().all()
@@ -168,7 +176,12 @@ async def credits(session: AsyncSession, clan_id: str) -> tuple[list[Credit], di
             remaining[cl.line_id] = left - got
             if unit_of.get(cl.line_id) == "unit":
                 units += got
-                base += got * W["unit"]
+                if category_of.get(cl.line_id) == "materials":
+                    # Raw resources are reported as pieces; score per 100 to avoid
+                    # turning large public-facility runs into hundreds of thousands of points.
+                    base += got * W["material_unit"] / 100
+                else:
+                    base += got * W["unit"]
             else:
                 crates += got
                 base += got * W["crate"]

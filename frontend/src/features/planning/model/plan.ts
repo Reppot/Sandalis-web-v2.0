@@ -184,7 +184,7 @@ export interface Snapshot {
   rect: Rect;
   created: string;
   war: number | null;
-  phase: "conquest" | "resistance";
+  phase: "conquest" | "resistance" | "unknown";
   regions: MapRegion[];
   frontline?: FrontlinePoint[];
   shapes: Shape[];

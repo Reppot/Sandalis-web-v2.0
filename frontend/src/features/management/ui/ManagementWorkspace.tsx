@@ -1,12 +1,13 @@
 "use client";
 
 import * as React from "react";
+import { useSession } from "@/features/cabinet";
 import { EmptyState, LoadMore, Loading, Modal, PagedMore, cn, errorText, formatDateTime, matchesWords, roleColor, useNotify, usePaged, useT, type MessageKey, Icon, PageHeader, SearchField, Segmented } from "@/shared";
 import { ClanTokenPanel } from "@/features/management/ui/ClanTokenPanel";
 import { DiscordWebhookPanel } from "@/features/management/ui/DiscordWebhookPanel";
 import { BlacklistView } from "@/features/management/ui/BlacklistView";
 import { AuditView } from "@/features/management/ui/AuditView";
-import { MEMBERS_PAGE, managementApi, type AccessLevel, type ClanMember, type DiscordRole, type DiscordRoles, type MembersPage, type PermissionCatalog } from "@/features/management/api";
+import { MEMBERS_PAGE, factionApi, managementApi, type AccessLevel, type ClanFaction, type ClanMember, type DiscordRole, type DiscordRoles, type MembersPage, type PermissionCatalog } from "@/features/management/api";
 
 const LEVELS: { value: AccessLevel; label: MessageKey }[] = [
   { value: "basic", label: "level.basic" },
@@ -35,6 +36,7 @@ const VIEWS: { key: View; label: MessageKey }[] = [
 /** «Управление» (только командир): участники клана и роли Discord с уровнями и правами. */
 export const ManagementWorkspace: React.FC = () => {
   const t = useT();
+  const { session } = useSession();
   const [view, setView] = React.useState<View>("members");
   const [catalog, setCatalog] = React.useState<PermissionCatalog | null>(null);
   // после «Подтянуть роли» окна участников и ролей перечитываются
@@ -52,6 +54,7 @@ export const ManagementWorkspace: React.FC = () => {
         </div>
       </PageHeader>
 
+      {session?.role === "owner" ? <ClanFactionPanel /> : null}
       <BotPanel onChanged={() => setRevision((r) => r + 1)} />
 
       {view === "members" ? (
@@ -69,6 +72,46 @@ export const ManagementWorkspace: React.FC = () => {
         </div>
       )}
     </div>
+  );
+};
+
+const ClanFactionPanel: React.FC = () => {
+  const t = useT();
+  const notify = useNotify();
+  const [faction, setFaction] = React.useState<ClanFaction | null>(null);
+  const [loaded, setLoaded] = React.useState(false);
+  const [busy, setBusy] = React.useState(false);
+  React.useEffect(() => {
+    factionApi.read().then((result) => setFaction(result.faction)).catch((error) => {
+      notify({ title: t("faction.title"), message: errorText(error, t("faction.loadFailed")), tone: "danger" });
+    }).finally(() => setLoaded(true));
+  }, [notify, t]);
+  const save = async (value: ClanFaction) => {
+    setBusy(true);
+    try {
+      const result = await factionApi.save(value);
+      setFaction(result.faction);
+      notify({ title: t("faction.title"), message: t("faction.saved"), tone: "success" });
+    } catch (error) {
+      notify({ title: t("faction.title"), message: errorText(error, t("faction.saveFailed")), tone: "danger" });
+    } finally { setBusy(false); }
+  };
+  return (
+    <section className="panel p-5">
+      <h2 className="panel-title">{t("faction.title")}</h2>
+      <p className="mt-1 text-sm text-fg-3">{t("faction.pickHint")}</p>
+      {!loaded ? <p className="mt-3 text-sm text-fg-3">{t("common.loading")}</p> : (
+        <div className="mt-4 flex flex-wrap gap-2">
+          {(["wardens", "colonials"] as const).map((value) => (
+            <button key={value} type="button" className={`btn ${faction === value ? "btn-primary" : ""}`} disabled={busy || faction === value} onClick={() => void save(value)}>
+              <span className={`inline-block h-2.5 w-2.5 rounded-full ${value === "wardens" ? "bg-sky-400" : "bg-lime-500"}`} aria-hidden />
+              {t(`faction.${value}`)}
+            </button>
+          ))}
+          {!faction ? <span className="self-center text-sm text-warn">{t("faction.notSet")}</span> : null}
+        </div>
+      )}
+    </section>
   );
 };
 

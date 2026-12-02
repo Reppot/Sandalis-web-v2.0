@@ -6,7 +6,7 @@ from typing import Sequence
 
 from sqlalchemy import or_, select
 
-from app.core.errors import ConflictError, PermissionDeniedError
+from app.core.errors import ConflictError, NotFoundError, PermissionDeniedError
 from app.core.permissions import Scopes
 from app.domain.catalog.resolve import CatalogIndex
 from app.models.catalog import CatalogItem
@@ -17,6 +17,7 @@ from app.schemas.report import ReportCreate, ReportLineIn, ReportStatusUpdate, R
 from app.services.base import ClanScopedService
 from app.services import discord_bot
 from app.services.discord_webhook import post_webhook
+from app.services.faction_visibility import effective_faction, item_faction_values, visible_item_codes
 
 DOMAIN = "reports"
 STATUS_COLORS = {
@@ -53,6 +54,14 @@ class ReportService(ClanScopedService):
         offset: int = 0,
     ) -> tuple[Sequence[OrderReport], int]:
         stmt = self._scoped(select(OrderReport), OrderReport)
+        faction = await effective_faction(self.session, self.clan_id)
+        if faction:
+            opposing_codes = select(CatalogItem.code).where(
+                CatalogItem.faction.not_in((*item_faction_values(faction), "neutral"))
+            )
+            # Keep mixed-faction reports private until both factions are enabled. This
+            # avoids exposing hidden line names, codes, quantities, and progress together.
+            stmt = stmt.where(~OrderReport.lines.any(OrderReportLine.item_code.in_(opposing_codes)))
         if statuses:
             stmt = stmt.where(OrderReport.status.in_([s.value for s in statuses]))
         total = await self._count(stmt)
@@ -65,10 +74,17 @@ class ReportService(ClanScopedService):
         return rows, total
 
     async def get_report(self, report_id: uuid.UUID, *, for_update: bool = False) -> OrderReport:
-        return await self._get_scoped(
+        report = await self._get_scoped(
             OrderReport, report_id, not_found_key="report.not_found", domain=DOMAIN,
             for_update=for_update,
         )
+        faction = await effective_faction(self.session, self.clan_id)
+        if faction:
+            codes = {line.item_code for line in report.lines if line.item_code}
+            visible_codes = await visible_item_codes(self.session, self.clan_id, codes)
+            if codes - visible_codes:
+                raise NotFoundError(message_key="report.not_found", domain=DOMAIN)
+        return report
 
     async def names_for(self, reports: Sequence[OrderReport]) -> CatalogNames:
         codes = {line.item_code for r in reports for line in r.lines if line.item_code}
@@ -110,13 +126,25 @@ class ReportService(ClanScopedService):
     async def _build_lines(self, lines: Sequence[ReportLineIn]) -> list[OrderReportLine]:
         """Строки без кода резолвятся по названию на сервере — веб и десктоп получают
         одинаковую привязку к каталогу (иконки, экспорт кодов)."""
+        faction = await effective_faction(self.session, self.clan_id)
         need_resolve = any(line.item_code is None for line in lines)
-        index = None
-        if need_resolve:
-            items = (
-                await self.session.execute(select(CatalogItem).where(CatalogItem.is_active.is_(True)))
-            ).scalars().all()
-            index = CatalogIndex.build(items)
+        all_items = (
+            await self.session.execute(select(CatalogItem).where(CatalogItem.is_active.is_(True)))
+        ).scalars().all() if need_resolve or faction else []
+        visible_items = all_items
+        if faction:
+            allowed = set(item_faction_values(faction)) | {"neutral"}
+            visible_items = [item for item in all_items if item.faction in allowed]
+            visible_codes = {item.code for item in visible_items}
+            all_index = CatalogIndex.build(all_items) if need_resolve else None
+            for line in lines:
+                if line.item_code and line.item_code not in visible_codes:
+                    raise NotFoundError(message_key="item.unknown_code", domain="catalog", params={"code": line.item_code})
+                if need_resolve and not line.item_code:
+                    resolved = all_index.resolve(line.name) if all_index else None
+                    if resolved and resolved not in visible_codes:
+                        raise NotFoundError(message_key="item.unknown_code", domain="catalog", params={"code": resolved})
+        index = CatalogIndex.build(visible_items) if need_resolve else None
         out: list[OrderReportLine] = []
         for position, line in enumerate(lines):
             code = line.item_code or (index.resolve(line.name) if index else None)

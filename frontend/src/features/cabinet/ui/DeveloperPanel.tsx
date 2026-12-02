@@ -14,10 +14,26 @@ export const DeveloperPanel: React.FC<{ currentClan: string; developer: boolean 
   const [clans, setClans] = React.useState<DeveloperClan[] | null>(null);
   const [query, setQuery] = React.useState("");
   const [busy, setBusy] = React.useState<string | null>(null);
+  const [showBothFactions, setShowBothFactions] = React.useState<boolean | null>(null);
+  const [savingFaction, setSavingFaction] = React.useState(false);
 
   React.useEffect(() => {
     authApi.developerClans().then(setClans).catch(() => setClans([]));
-  }, []);
+    authApi.factionVisibility().then((settings) => setShowBothFactions(settings.show_both_factions)).catch((error) => {
+      notify({ title: t("faction.bothTitle"), message: errorText(error, t("faction.loadFailed")), tone: "danger" });
+    });
+  }, [notify, t]);
+
+  const changeFactionVisibility = async (value: boolean) => {
+    setSavingFaction(true);
+    try {
+      const saved = await authApi.setFactionVisibility(value);
+      setShowBothFactions(saved.show_both_factions);
+      notify({ title: t("faction.bothTitle"), message: t("faction.saved"), tone: "success" });
+    } catch (error) {
+      notify({ title: t("faction.bothTitle"), message: errorText(error, t("faction.saveFailed")), tone: "danger" });
+    } finally { setSavingFaction(false); }
+  };
 
   const enter = async (clan: DeveloperClan) => {
     setBusy(clan.id);
@@ -38,6 +54,13 @@ export const DeveloperPanel: React.FC<{ currentClan: string; developer: boolean 
     <section className="panel p-5">
       <div className="panel-title">{t("dev.title")}</div>
       <p className="mt-1 text-sm text-fg-3">{t("dev.hint")}</p>
+      <div className="mt-4 flex flex-wrap items-start gap-3 rounded-xl border border-line p-4">
+        <label className="flex min-w-0 flex-1 items-start gap-3 text-sm text-fg">
+          <input type="checkbox" className="mt-1" checked={showBothFactions ?? false} disabled={showBothFactions === null || savingFaction}
+            onChange={(event) => void changeFactionVisibility(event.target.checked)} />
+          <span><span className="block font-semibold">{t("faction.showBoth")}</span><span className="mt-1 block text-xs text-fg-3">{t("faction.bothHint")}</span></span>
+        </label>
+      </div>
       <input className="field mt-4" value={query} placeholder={t("dev.search")} onChange={(e) => setQuery(e.target.value)} />
       {clans === null ? (
         <p className="mt-4 text-sm text-fg-3">{t("common.loading")}</p>

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Iterable, Sequence
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 
 from app.core.errors import NotFoundError
 from app.domain.catalog.mapdata import parse_map_data
@@ -12,6 +12,7 @@ from app.domain.catalog.search import build_conditions, build_order, escape_like
 from app.models.catalog import CatalogItem
 from app.models.recipe import ProductionRecipe
 from app.services.base import ClanScopedService
+from app.services.faction_visibility import effective_faction, item_faction_values, recipe_faction_values
 
 DOMAIN = "catalog"
 
@@ -40,8 +41,13 @@ class CatalogService(ClanScopedService):
                 CatalogItem, query=query, category=category, active_only=active_only
             )
         )
+        clan_faction = await effective_faction(self.session, self.clan_id)
+        if clan_faction:
+            allowed = (*item_faction_values(clan_faction), "neutral")
+            stmt = stmt.where(CatalogItem.faction.in_(allowed))
         if faction and faction != "all":
-            stmt = stmt.where(CatalogItem.faction == faction)
+            requested = "warden" if faction in {"warden", "wardens"} else "colonial" if faction in {"colonial", "colonials"} else faction
+            stmt = stmt.where(CatalogItem.faction.in_((requested, "neutral")))
         if needs_review is not None:
             stmt = stmt.where(CatalogItem.needs_review.is_(needs_review))
         total = await self._count(stmt)
@@ -64,6 +70,9 @@ class CatalogService(ClanScopedService):
             .order_by(*build_order(CatalogItem, query))
             .limit(max(1, min(limit, 5000)))
         )
+        clan_faction = await effective_faction(self.session, self.clan_id)
+        if clan_faction:
+            stmt = stmt.where(CatalogItem.faction.in_((*item_faction_values(clan_faction), "neutral")))
         return (await self.session.execute(stmt)).scalars().all()
 
     async def get_item(self, code: str) -> CatalogItem:
@@ -76,6 +85,9 @@ class CatalogService(ClanScopedService):
             raise NotFoundError(
                 message_key="item.unknown_code", domain=DOMAIN, params={"code": code}
             )
+        clan_faction = await effective_faction(self.session, self.clan_id)
+        if clan_faction and item.faction not in (*item_faction_values(clan_faction), "neutral"):
+            raise NotFoundError(message_key="item.unknown_code", domain=DOMAIN, params={"code": code})
         return item
 
     # ---------------- витрина / резолвер ------------------------------------ #
@@ -83,18 +95,20 @@ class CatalogService(ClanScopedService):
         wanted = {c for c in codes if c}
         if not wanted:
             return {}
-        rows = (
-            await self.session.execute(select(CatalogItem).where(CatalogItem.code.in_(wanted)))
-        ).scalars().all()
+        stmt = select(CatalogItem).where(CatalogItem.code.in_(wanted))
+        clan_faction = await effective_faction(self.session, self.clan_id)
+        if clan_faction:
+            stmt = stmt.where(CatalogItem.faction.in_((*item_faction_values(clan_faction), "neutral")))
+        rows = (await self.session.execute(stmt)).scalars().all()
         return {row.code: row for row in rows}
 
     async def _active_items(self) -> Sequence[CatalogItem]:
         # ~400 строк: дешевле один SELECT и разбор в памяти, чем N запросов LIKE
-        return (
-            await self.session.execute(
-                select(CatalogItem).where(CatalogItem.is_active.is_(True))
-            )
-        ).scalars().all()
+        stmt = select(CatalogItem).where(CatalogItem.is_active.is_(True))
+        clan_faction = await effective_faction(self.session, self.clan_id)
+        if clan_faction:
+            stmt = stmt.where(CatalogItem.faction.in_((*item_faction_values(clan_faction), "neutral")))
+        return (await self.session.execute(stmt)).scalars().all()
 
     async def resolve_names(
         self, names: Iterable[str]
@@ -134,6 +148,13 @@ class CatalogService(ClanScopedService):
         query: str = "",
     ) -> Sequence[ProductionRecipe]:
         stmt = select(ProductionRecipe)
+        clan_faction = await effective_faction(self.session, self.clan_id)
+        if clan_faction:
+            recipe_values = recipe_faction_values(clan_faction)
+            stmt = stmt.where(or_(
+                ProductionRecipe.factions == [],
+                *(ProductionRecipe.factions.contains([value]) for value in recipe_values),
+            ))
         if kind:
             stmt = stmt.where(ProductionRecipe.kind == kind)
         if facility:

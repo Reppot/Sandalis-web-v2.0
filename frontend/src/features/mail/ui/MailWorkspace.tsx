@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { mailApi, mailChanged, type Mail } from "@/features/mail/model";
+import { destinationForMailKind, type MailDestination } from "@/features/mail/model/navigation";
 import { MentionText } from "@/features/mail/ui/Mentions";
 import { EmptyState, Icon, Loading, cn, errorText, formatDateTime, useI18n, useNotify, type MessageKey } from "@/shared";
 
@@ -13,8 +14,16 @@ import { EmptyState, Icon, Loading, cn, errorText, formatDateTime, useI18n, useN
 const ORDER_KINDS = new Set(["task_assigned", "task_due", "order_delivered", "order_comment"]);
 const TIMER_KINDS = new Set(["timer_warn", "timer_expired"]);
 const ROMAN = ["", "I", "II", "III"];
+const DESTINATION_LABELS: Record<MailDestination, MessageKey> = {
+  operations: "mail.openOperation",
+  feedback: "mail.openFeedback",
+  orders: "mail.openOrders",
+  stockpiles: "mail.openStockpiles",
+  stats: "mail.openStats",
+  management: "mail.openManagement",
+};
 
-export const MailWorkspace: React.FC<{ onOpenOperations: () => void; onOpenFeedback: () => void; onOpenOrders: () => void; onOpenStockpiles: () => void; onOpenStats: () => void }> = ({ onOpenOperations, onOpenFeedback, onOpenOrders, onOpenStockpiles, onOpenStats }) => {
+export const MailWorkspace: React.FC<{ onOpenOperations: () => void; onOpenFeedback: () => void; onOpenOrders: () => void; onOpenStockpiles: () => void; onOpenStats: () => void; onOpenManagement: () => void }> = ({ onOpenOperations, onOpenFeedback, onOpenOrders, onOpenStockpiles, onOpenStats, onOpenManagement }) => {
   const { t, locale } = useI18n();
   const notify = useNotify();
   const [items, setItems] = React.useState<Mail[] | null>(null);
@@ -44,6 +53,14 @@ export const MailWorkspace: React.FC<{ onOpenOperations: () => void; onOpenFeedb
     mailChanged();
   };
   const day = (iso?: string) => (iso ? new Intl.DateTimeFormat(locale, { weekday: "short", day: "numeric", month: "long" }).format(new Date(`${iso}T00:00:00`)) : "");
+  const openDestination = (destination: MailDestination) => ({
+    operations: onOpenOperations,
+    feedback: onOpenFeedback,
+    orders: onOpenOrders,
+    stockpiles: onOpenStockpiles,
+    stats: onOpenStats,
+    management: onOpenManagement,
+  })[destination]();
 
   if (!items) return <div className="panel"><Loading label={t("mail.loading")} /></div>;
   const unread = items.filter((m) => !m.read).length;
@@ -113,6 +130,11 @@ export const MailWorkspace: React.FC<{ onOpenOperations: () => void; onOpenFeedb
                   {m.payload.message ? <blockquote className="mail-quote">{m.payload.message}</blockquote> : null}
                   <p className="mt-2 whitespace-pre-line text-sm text-fg">{m.payload.reply}</p>
                 </div>
+              ) : m.kind === "faction_select" ? (
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-semibold text-fg">{t("mail.factionSelect", { clan: m.payload.clan ?? "", war: m.payload.war ?? "" })}</div>
+                  <div className="mt-0.5 text-xs text-fg-3">{formatDateTime(m.created_at)}</div>
+                </div>
               ) : (
                 <div className="min-w-0 flex-1">
                   <div className="text-sm text-fg">
@@ -123,9 +145,9 @@ export const MailWorkspace: React.FC<{ onOpenOperations: () => void; onOpenFeedb
                 </div>
               )}
               <span className="mail-actions flex shrink-0 flex-col items-end gap-1.5">
-                <button type="button" className="mail-open-action btn h-8 min-h-0 px-2.5 text-xs" onClick={() => { void markRead(m); (m.kind === "feedback_reply" ? onOpenFeedback : ORDER_KINDS.has(m.kind) ? onOpenOrders : TIMER_KINDS.has(m.kind) ? onOpenStockpiles : m.kind === "game_award" ? onOpenStats : onOpenOperations)(); }}>
+                <button type="button" className="mail-open-action btn h-8 min-h-0 px-2.5 text-xs" onClick={() => { void markRead(m); openDestination(destinationForMailKind(m.kind)); }}>
                   <Icon name="external" size={14} />
-                  {m.kind === "feedback_reply" ? t("mail.openFeedback") : ORDER_KINDS.has(m.kind) ? t("mail.openOrders") : TIMER_KINDS.has(m.kind) ? t("mail.openStockpiles") : m.kind === "game_award" ? t("mail.openStats") : t("mail.openOperation")}
+                  {m.kind === "faction_select" ? t("mail.openManagement") : t(DESTINATION_LABELS[destinationForMailKind(m.kind)])}
                 </button>
                 <button type="button" className="icon-btn mail-delete-action" onClick={() => void remove(m)} aria-label={t("common.delete")} title={t("common.delete")}><Icon name="trash" size={15} /></button>
               </span>

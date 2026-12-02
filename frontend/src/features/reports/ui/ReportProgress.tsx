@@ -4,6 +4,7 @@ import * as React from "react";
 import { localizeProgress, reportApi, type Report, type ReportProgress } from "@/entities/report";
 import { Scopes, type Can } from "@/entities/session";
 import { stockpileApi, type Stockpile } from "@/entities/stockpile";
+import { defaultStockpileSelection } from "@/features/reports/model/stockpileDestination";
 import { ItemIcon, Loading, Modal, assetUrl, errorText, formatDateTime, useConfirm, useI18n, useNotify, type Translate, Icon } from "@/shared";
 
 const unitLabel = (unit: string, t: Translate) => t(unit === "crate" ? "unit.crate" : "unit.unit");
@@ -172,16 +173,16 @@ const ContributeModal: React.FC<{ open: boolean; report: Report; progress: Repor
     setQty({});
     setNote("");
     setOtherLabel("");
+    setStockpiles(null);
+    setStockpileId("");
     stockpileApi
       .list()
       .then((list) => {
         setStockpiles(list);
-        // склад из шапки заказа — по умолчанию
-        const fromMeta = list.find((s) => s.name === report.meta.stockpile);
-        setStockpileId(fromMeta?.id ?? list[0]?.id ?? "other");
+        setStockpileId(defaultStockpileSelection(list, report.meta));
       })
       .catch(() => setStockpiles([]));
-  }, [open, report.meta.stockpile]);
+  }, [open, report.id, report.meta.stockpile, report.meta.stockpile_id]);
 
   const lines = progress.lines.map((l) => ({ ...l, left: Math.max(0, l.ordered - l.delivered) }));
   const chosen = lines.map((l) => ({ line_id: l.line_id, quantity: parseInt(qty[l.line_id] ?? "", 10) || 0 })).filter((l) => l.quantity > 0);
@@ -189,6 +190,7 @@ const ContributeModal: React.FC<{ open: boolean; report: Report; progress: Repor
 
   const submit = async () => {
     if (!chosen.length) return notify({ title: t("progress.title"), message: t("progress.nothing"), tone: "warning" });
+    if (!stockpileId) return notify({ title: t("progress.title"), message: t("progress.chooseStockpile"), tone: "warning" });
     setBusy(true);
     try {
       onSaved(await reportApi.contribute(report.id, {
@@ -233,8 +235,9 @@ const ContributeModal: React.FC<{ open: boolean; report: Report; progress: Repor
             <span className="field-label">{t("progress.stockpile")}</span>
             <select className="field h-10" value={stockpileId} onChange={(e) => setStockpileId(e.target.value)}>
               {!stockpiles ? <option value="">{t("common.loading")}</option> : null}
+              {stockpiles?.length ? <option value="">{t("progress.chooseStockpile")}</option> : null}
               {(stockpiles ?? []).map((s) => (
-                <option key={s.id} value={s.id}>{s.region} · {s.name}</option>
+                <option key={s.id} value={s.id}>{[s.region, s.town, s.name, s.gameType, s.gameX != null && s.gameY != null ? `${s.gameX.toFixed(3)}, ${s.gameY.toFixed(3)}` : null].filter(Boolean).join(" · ")}</option>
               ))}
               <option value="other">{t("progress.otherStockpile")}</option>
             </select>

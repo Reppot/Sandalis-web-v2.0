@@ -99,6 +99,10 @@ class StockpileRead(BaseModel):
     region: str
     town: str | None = None
     kind: str | None = None
+    game_type: str | None = None
+    faction: str | None = None
+    game_x: float | None = None
+    game_y: float | None = None
     access_code: str | None = None   # пароль склада виден только участникам клана
     created_at: datetime
     updated_at: datetime

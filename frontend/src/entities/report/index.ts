@@ -8,6 +8,7 @@ export interface ReportMeta {
   region?: string | null;
   type?: string | null;
   stockpile?: string | null;
+  stockpile_id?: string | null;
 }
 
 /** Вид заказа (meta.type): на склад, на бункерную базу или на завод. */

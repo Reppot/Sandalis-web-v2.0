@@ -149,7 +149,13 @@ export const PlanningWorkspace: React.FC = () => {
         const byKey = new Map(details.regions.map((region) => [region.key, region.items]));
         setData((current) => current ? {
           ...current,
+          war_number: details.war_number,
+          phase: details.phase,
+          availability: details.availability,
+          winner: details.winner,
           updated_at: details.updated_at,
+          next_update_at: details.next_update_at,
+          source: details.source,
           regions: current.regions.map((region) => ({ ...region, items: byKey.get(region.key) ?? [] })),
         } : current);
       }).catch((err) => {
@@ -384,6 +390,7 @@ export const PlanningWorkspace: React.FC = () => {
     return c;
   }, [data]);
   const resistance = data?.phase === "resistance";
+  const mapOffline = data?.availability === "offline";
   const selectedShape = locked ? null : plan.find((s) => s.id === selected) ?? null;
 
   // карта занимает всё место до низа окна (на телефоне — до нижней панели навигации)
@@ -420,6 +427,16 @@ export const PlanningWorkspace: React.FC = () => {
         </div>
       ) : null}
 
+      {data && (data.availability === "offline" || data.availability === "stale") ? (
+        <div className={cn("planning-alert", data.availability === "offline" && "is-offline")} role={data.availability === "offline" ? "alert" : "status"}>
+          <Icon name={data.availability === "offline" ? "warning" : "refresh"} size={18} />
+          <div className="min-w-0">
+            <div className="font-semibold text-fg">{t(data.availability === "offline" ? "planning.mapOfflineTitle" : "planning.mapStaleTitle")}</div>
+            <div className="mt-0.5 text-sm text-fg-2">{t(data.availability === "offline" ? "planning.mapOfflineText" : "planning.mapStaleText")}</div>
+          </div>
+        </div>
+      ) : null}
+
       {data ? (
         <div data-guide="planning-region-actions" className={cn("planning-region-toolbar", selectingRegions && "is-selecting")} aria-label={t("planning.regions", { n: regionSelection.size })}>
           <RegionSearch regions={data.regions} onNavigate={navigateToRegion} />
@@ -451,7 +468,7 @@ export const PlanningWorkspace: React.FC = () => {
             <ToolRail tool={tool} onTool={pickTool} shortcuts={shortcuts} locked={locked} onOpenShortcuts={() => setShortcutsOpen(true)} />
           </div>
           <div className="planning-overlay is-right">
-            {!resistance ? <button data-guide="planning-frontline-toggle" type="button" className={cn("btn planning-side-btn", showFrontline && "is-active")} onClick={() => void toggleFrontline()} aria-pressed={showFrontline} disabled={frontlineLoading} title={t("planning.frontline")}>
+            {!resistance && !mapOffline ? <button data-guide="planning-frontline-toggle" type="button" className={cn("btn planning-side-btn", showFrontline && "is-active")} onClick={() => void toggleFrontline()} aria-pressed={showFrontline} disabled={frontlineLoading} title={t("planning.frontline")}>
               <Icon name="map" size={15} /><span>{frontlineLoading ? t("planning.frontlineLoading") : t("planning.frontlineToggle")}</span>
             </button> : null}
             <button data-guide="planning-tools-toggle" type="button" className={cn("btn planning-side-btn", side && "is-active")} onClick={toggleSide} aria-expanded={side} aria-controls={side ? "planning-side" : undefined}>

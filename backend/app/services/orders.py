@@ -12,6 +12,7 @@ from app.models.order import ALLOWED_TRANSITIONS, Order, OrderStatus
 from app.models.stockpile import StockpileItem
 from app.schemas.order import OrderCreate, OrderStatusUpdate, OrderUpdate
 from app.services.base import ClanScopedService
+from app.services.faction_visibility import effective_faction, item_faction_values
 
 DOMAIN = "production"
 
@@ -30,6 +31,12 @@ class OrderService(ClanScopedService):
         offset: int = 0,
     ) -> tuple[Sequence[Order], int]:
         stmt = self._scoped(select(Order), Order)
+        faction = await effective_faction(self.session, self.clan_id)
+        if faction:
+            visible_codes = select(CatalogItem.code).where(
+                CatalogItem.faction.in_((*item_faction_values(faction), "neutral"))
+            )
+            stmt = stmt.where(Order.item_code.in_(visible_codes))
         if status is not None:
             stmt = stmt.where(Order.status == status)
         if assignee_id is not None:
@@ -44,11 +51,7 @@ class OrderService(ClanScopedService):
         return rows, total
 
     async def get_order(self, order_id: uuid.UUID) -> Order:
-        return await self._get_scoped(
-            Order, order_id,
-            not_found_key="order.not_found", domain=DOMAIN,
-            params={"order_id": str(order_id)},
-        )
+        return await self._get_visible_order(order_id)
 
     # ---------------- write ----------------------------------------------- #
     async def create_order(self, payload: OrderCreate) -> tuple[Order, str]:
@@ -56,11 +59,12 @@ class OrderService(ClanScopedService):
         item = (
             await self.session.execute(
                 select(CatalogItem).where(
-                    CatalogItem.code == payload.item_code, CatalogItem.is_active.is_(True)
+                    CatalogItem.code == payload.item_code,
+                    CatalogItem.is_active.is_(True),
                 )
             )
         ).scalar_one_or_none()
-        if item is None:
+        if item is None or not await self._item_is_visible(payload.item_code):
             raise NotFoundError(
                 message_key="item.unknown_code", domain="catalog",
                 params={"code": payload.item_code},
@@ -87,10 +91,7 @@ class OrderService(ClanScopedService):
         return order, self.t.t("order.created", domain=DOMAIN, title=order.title)
 
     async def update_order(self, order_id: uuid.UUID, payload: OrderUpdate) -> Order:
-        order = await self._get_scoped(
-            Order, order_id, not_found_key="order.not_found", domain=DOMAIN,
-            params={"order_id": str(order_id)}, for_update=True,
-        )
+        order = await self._get_visible_order(order_id, for_update=True)
         for field, value in payload.model_dump(exclude_unset=True).items():
             setattr(order, field, value)
         await self.session.commit()
@@ -98,10 +99,7 @@ class OrderService(ClanScopedService):
         return order
 
     async def change_status(self, order_id: uuid.UUID, payload: OrderStatusUpdate) -> tuple[Order, str]:
-        order = await self._get_scoped(
-            Order, order_id, not_found_key="order.not_found", domain=DOMAIN,
-            params={"order_id": str(order_id)}, for_update=True,
-        )
+        order = await self._get_visible_order(order_id, for_update=True)
         if payload.status not in ALLOWED_TRANSITIONS[order.status]:
             raise ConflictError(
                 message_key="order.invalid_transition", domain=DOMAIN,
@@ -117,10 +115,7 @@ class OrderService(ClanScopedService):
         return order, self.t.t("order.status_changed", domain=DOMAIN, status=order.status.value)
 
     async def delete_order(self, order_id: uuid.UUID) -> None:
-        order = await self._get_scoped(
-            Order, order_id, not_found_key="order.not_found", domain=DOMAIN,
-            params={"order_id": str(order_id)},
-        )
+        order = await self._get_visible_order(order_id)
         await self.session.delete(order)   # before_flush ещё раз сверит clan_id
         await self.session.commit()
 
@@ -143,3 +138,24 @@ class OrderService(ClanScopedService):
                 message_key="order.not_enough_stock", domain=DOMAIN,
                 params={"item": order.item_code, "needed": order.quantity, "available": available},
             )
+
+    async def _item_is_visible(self, item_code: str) -> bool:
+        faction = await effective_faction(self.session, self.clan_id)
+        if faction is None:
+            return True
+        item_faction = (await self.session.execute(
+            select(CatalogItem.faction).where(CatalogItem.code == item_code)
+        )).scalar_one_or_none()
+        return item_faction in (*item_faction_values(faction), "neutral")
+
+    async def _get_visible_order(self, order_id: uuid.UUID, *, for_update: bool = False) -> Order:
+        order = await self._get_scoped(
+            Order, order_id, not_found_key="order.not_found", domain=DOMAIN,
+            params={"order_id": str(order_id)}, for_update=for_update,
+        )
+        if not await self._item_is_visible(order.item_code):
+            raise NotFoundError(
+                message_key="order.not_found", domain=DOMAIN,
+                params={"order_id": str(order_id)},
+            )
+        return order

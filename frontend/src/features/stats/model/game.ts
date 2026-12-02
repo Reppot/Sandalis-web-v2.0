@@ -138,7 +138,7 @@ export interface Summary {
   hall: HallEntry[];
   names: Record<string, string>;
 }
-export const WEIGHT_KEYS = ["crate", "unit", "line_done", "reserve", "reserve_save", "attend", "order_done"] as const;
+export const WEIGHT_KEYS = ["crate", "unit", "material_unit", "line_done", "reserve", "reserve_save", "attend", "order_done"] as const;
 export interface GameSettings {
   enabled: boolean;
   weights: Record<string, number>;

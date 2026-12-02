@@ -36,6 +36,7 @@
     "guild_not_owned": "Dieser Discord-Server gehört dir nicht.",
     "clan_not_member": "Du bist kein Mitglied dieses Clans.",
     "nothing_selected": "Wähle einen Server oder einen Clan.",
+    "faction_required": "Wähle vor dem Erstellen des Clans eine Fraktion.",
     "clan_created": "Der Clan „{clan}“ ist mit deinem Discord-Server verknüpft. Du bist der Kommandant.",
     "signed_in": "Willkommen, {name}.",
     "joined": "Du bist dem Terminal des Clans „{clan}“ beigetreten.",
