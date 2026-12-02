@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useSession } from "@/entities/session";
+import { useSession } from "@/features/cabinet";
 import { EmptyState, LoadMore, Loading, Modal, PagedMore, cn, errorText, formatDateTime, matchesWords, roleColor, useNotify, usePaged, useT, type MessageKey, Icon, PageHeader, SearchField, Segmented } from "@/shared";
 import { ClanTokenPanel } from "@/features/management/ui/ClanTokenPanel";
 import { DiscordWebhookPanel } from "@/features/management/ui/DiscordWebhookPanel";

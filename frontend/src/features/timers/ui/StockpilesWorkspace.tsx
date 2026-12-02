@@ -59,6 +59,7 @@ interface Row {
  */
 export const StockpilesWorkspace: React.FC<{ can: Can }> = ({ can }) => {
   const { t } = useI18n();
+  const notify = useNotify();
   const { timers, stockpiles, loading, refresh, connection } = useTerminal();
   const risk = useRiskSummary();
   const now = useClock();

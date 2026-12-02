@@ -128,8 +128,8 @@ export function DesktopLightAuth() {
         <span className="min-w-0 flex-1"><span>{row.name}</span><small className="block text-fg-3">{factionCopy[locale].choose}</small>
           <span className="mt-2 flex flex-wrap gap-2">
             {"guildId" in row.choice ? <>
-              <button className="btn h-8 min-h-0 px-3 text-xs" disabled={busy} onClick={() => void continueWithChoice({ guildId: row.choice.guildId, faction: "wardens" })}>{factionCopy[locale].wardens}</button>
-              <button className="btn h-8 min-h-0 px-3 text-xs" disabled={busy} onClick={() => void continueWithChoice({ guildId: row.choice.guildId, faction: "colonials" })}>{factionCopy[locale].colonials}</button>
+              <button className="btn h-8 min-h-0 px-3 text-xs" disabled={busy} onClick={() => void continueWithChoice({ guildId: row.id, faction: "wardens" })}>{factionCopy[locale].wardens}</button>
+              <button className="btn h-8 min-h-0 px-3 text-xs" disabled={busy} onClick={() => void continueWithChoice({ guildId: row.id, faction: "colonials" })}>{factionCopy[locale].colonials}</button>
             </> : null}
           </span>
         </span>

@@ -113,11 +113,11 @@ def test_loose_raw_materials_use_normalized_scoring_and_recalculate_history(db, 
             })
             assert progress.status_code == 201, progress.text
 
-            # The calculation reads the existing contribution history; 50,000 loose
-            # components now count as 500 points instead of 250,000.
+            # The delivery itself is 500 points (1 per 100 loose pieces). Closing
+            # the completed line keeps its separate 5-point completion bonus.
             game.forget("CLAN_A")
             result = await c.get(f"{API}/clan/game", headers=driver, params={"period": "all"})
             assert result.status_code == 200, result.text
-            assert [(row["user_id"], row["value"]) for row in result.json()["rows"]] == [("driver", 500.0)]
+            assert [(row["user_id"], row["value"]) for row in result.json()["rows"]] == [("driver", 505.0)]
 
     run(main())
