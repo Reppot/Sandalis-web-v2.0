@@ -37,9 +37,9 @@ jobs:
           SHOULD_PUBLISH: ${{ inputs.publish }}
         run: |
           $desktop = Get-Content "desktop/package.json" -Raw | ConvertFrom-Json
-          $desktopLock = Get-Content "desktop/package-lock.json" -Raw | ConvertFrom-Json
+          $desktopLock = Get-Content "desktop/package-lock.json" -Raw | ConvertFrom-Json -AsHashtable
           $light = Get-Content "desktop-light/package.json" -Raw | ConvertFrom-Json
-          $lightLock = Get-Content "desktop-light/package-lock.json" -Raw | ConvertFrom-Json
+          $lightLock = Get-Content "desktop-light/package-lock.json" -Raw | ConvertFrom-Json -AsHashtable
           $tauri = Get-Content "desktop-light/src-tauri/tauri.conf.json" -Raw | ConvertFrom-Json
           $cargo = Get-Content "desktop-light/src-tauri/Cargo.toml" -Raw
           $cargoVersion = [regex]::Match($cargo, '(?m)^version\s*=\s*"([^"]+)"').Groups[1].Value

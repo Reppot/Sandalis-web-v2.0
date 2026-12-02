@@ -140,4 +140,3 @@ export function createDiscordContextService({
 
   return { getProfile, getCurrentClanId, getSetup, completeSetup };
 }
-\n

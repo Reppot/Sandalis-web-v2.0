@@ -85,7 +85,7 @@
 - Ensure only one replica performs each scheduled background pass using a PostgreSQL advisory lock.
 - Bind local PostgreSQL only to loopback and document a local-only password override.
 - Replace stale deployment instructions, remove broad `git add .`, and document the actual single-container Render topology.
-- Mark the reported Supabase course-media item not applicable: this checkout has no media upload service or storage integration.
+- Preserve the Supabase-backed course-media service from the updated production branch and keep its private bucket credentials server-only.
 
 ### 7. Verify the refactor and review the result
 
@@ -101,4 +101,4 @@
 - After the first independent review scored the maintainability pass at 7/10, the remaining work focused on responsibility boundaries and onboarding: save scanning, Windows locale resolution, and API transport/connectivity diagnostics are isolated from the Electron composition root; desktop ownership guidance and backend OAuth/test-database operations are documented. The extraction adds two small modules and a narrow adapter surface; if it proves harmful, the commit-sized modules can be reverted independently without changing public API or IPC contracts.
 - Chronum Light TypeScript/Vite build passes after staging the scanner and font resources. The packaged Tauri installer could not be compiled because Cargo/Rust are not installed in the environment.
 - The backend application modules parse, all 10 backend locale files contain the request-size/rate-limit messages, and importing `app.main` succeeds with the installed runtime dependencies. The scan-import account quota is checked from a verified token before FastAPI parses the JSON body; the aggregate item and byte caps are also applied. These are syntax/catalogue/import checks, not API/database integration checks.
-- The runtime lock was regenerated from exact dependency versions already present in the local backend environment and contains SHA-256 hashes. `git diff --check` passes. No test suites were run. Render production settings and a deployed smoke check remain outside this checkout.
+- The runtime lock was regenerated from the pinned input file with FastAPI 0.163.2 and SHA-256 hashes using pip-tools under Python 3.12. `git diff --check` passes. Render production settings and a deployed smoke check remain outside this checkout until publication and health verification.
