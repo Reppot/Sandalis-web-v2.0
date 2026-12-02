@@ -47,9 +47,10 @@ Production-зависимости зафиксированы с хешами в 
 
 ```powershell
 pip-compile --resolver=backtracking --generate-hashes --strip-extras --output-file=requirements-runtime.txt requirements-runtime.in
+pip-compile --resolver=backtracking --generate-hashes --allow-unsafe --constraint=requirements-runtime.txt --output-file=requirements-dev.txt requirements-dev.in
 ```
 
-Проверьте diff lock-файла и сборку API перед коммитом. `requirements.txt` включает production lock и локальные инструменты разработки.
+`requirements-dev.in` задаёт тестовые и локальные инструменты; `requirements-dev.txt` фиксирует их версии и хеши, сохраняя общие пакеты на версиях production lock. `requirements.txt` подключает оба lock-файла и используется для локальной разработки и CI. Проверьте diff обоих lock-файлов и сборку API перед коммитом.
 
 ## Аутентификация и границы клана
 
