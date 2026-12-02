@@ -4,7 +4,9 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from app.core.limits import MAX_STOCKPILE_IMPORT_ITEMS
 
 
 # тип постройки склада: порт, депо (Storage Depot) или другое
@@ -72,6 +74,13 @@ class GameScanImport(BaseModel):
     version: Literal[1]
     scanned_at: datetime
     stockpiles: Annotated[list[GameScanStockpile], Field(min_length=1, max_length=200)]
+
+    @model_validator(mode="after")
+    def limit_total_item_rows(self) -> GameScanImport:
+        total_items = sum(len(stockpile.items) for stockpile in self.stockpiles)
+        if total_items > MAX_STOCKPILE_IMPORT_ITEMS:
+            raise ValueError(f"A scan may contain at most {MAX_STOCKPILE_IMPORT_ITEMS} item rows.")
+        return self
 
 
 class GameScanImportResult(BaseModel):

@@ -1,6 +1,5 @@
-# Runtime dependencies are kept in one place for Docker and local installs.
+# Runtime dependencies are fully pinned in this generated lockfile.
 -r requirements-runtime.txt
 
-# Test-only dependencies.
-pytest>=8.3
-respx>=0.21
+# Test and lockfile-maintenance dependencies are also pinned and hashed.
+-r requirements-dev.txt

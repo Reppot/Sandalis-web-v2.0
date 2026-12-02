@@ -1887,4 +1887,7 @@ export const zh: Partial<Record<MessageKey, string>> = {
   "progress.chooseStockpile": "选择目标仓库。",
   "game.w.material_unit": "每 100 个散装原材料的积分",
   "guide.shot.notesTitle": "可在此执行的操作",
+  "common.skipToContent": "跳转到内容",
+  "training.zoomImage": "放大图片",
+  "training.image": "课程图片",
 };

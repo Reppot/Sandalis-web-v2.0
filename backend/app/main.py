@@ -21,6 +21,8 @@ from app.core.config import settings
 from app.core.db import dispose_engine, warmup
 from app.core.errors import register_exception_handlers
 from app.core.i18n import Translator, load_catalogs, normalize_locale, parse_accept_language
+from app.core.request_limits import RequestBodyLimitMiddleware
+from app.core.scan_import_limit import ScanImportRateLimitMiddleware
 from app.services import discord_bot, game_notify, timer_alerts
 
 logging.basicConfig(level=logging.INFO)
@@ -45,8 +47,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # очки снабжения: поздравления с наградами и сводка недели в Discord
     app.state.game_notify = asyncio.get_running_loop().create_task(game_notify.watch())
     yield
-    app.state.timer_alerts.cancel()
-    app.state.game_notify.cancel()
+    tasks = (app.state.discord_commands, app.state.timer_alerts, app.state.game_notify)
+    for task in tasks:
+        task.cancel()
+    await asyncio.gather(*tasks, return_exceptions=True)
     await dispose_engine()
 
 
@@ -59,6 +63,8 @@ app = FastAPI(
 )
 
 app.add_middleware(GZipMiddleware, minimum_size=1024)
+app.add_middleware(RequestBodyLimitMiddleware)
+app.add_middleware(ScanImportRateLimitMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=list(settings.CORS_ORIGINS),

@@ -1,7 +1,7 @@
 {
   "name": "chronomancer-desktop",
   "productName": "Chronum",
-  "version": "0.1.47",
+  "version": "0.1.48",
   "private": true,
   "license": "UNLICENSED",
   "type": "module",

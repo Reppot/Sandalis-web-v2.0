@@ -1,4 +1,5 @@
 import * as React from 'react';
+import type { DesktopLocale } from './desktop-types';
 import { STORAGE_KEYS } from '@/shared/lib/storage';
 import { cs } from '@/shared/i18n/messages/cs';
 import { de } from '@/shared/i18n/messages/de';
@@ -11,13 +12,17 @@ import { ru } from '@/shared/i18n/messages/ru';
 import { uk } from '@/shared/i18n/messages/uk';
 import { zh } from '@/shared/i18n/messages/zh';
 
-export type DesktopLocale = 'cs' | 'de' | 'en' | 'es' | 'fr' | 'pl' | 'pt' | 'ru' | 'uk' | 'zh';
+export type { DesktopLocale } from './desktop-types';
 const localeOrder: DesktopLocale[] = ['cs', 'de', 'en', 'es', 'fr', 'pl', 'pt', 'ru', 'uk', 'zh'];
 const websiteMessages = { cs, de, en, es, fr, pl, pt, ru, uk, zh };
 const websiteKeyByRussian = new Map(Object.entries(ru).map(([key, value]) => [value, key]));
 
 // Values follow the website's locale order; English is the fallback for new copy.
 const translations: Record<string, string[]> = {
+  'Скан содержит неполные данные. Предыдущие данные складов сохранены; повторите сканирование.': ['Sken obsahuje neúplná data. Předchozí obsah skladů zůstává zachován; spusťte skenování znovu.', 'Der Scan enthält unvollständige Daten. Die bisherigen Lagerdaten bleiben erhalten; starte den Scan erneut.', 'The scan contains incomplete data. Previous stockpile data is preserved; scan again.', 'El escaneo contiene datos incompletos. Se conservaron los datos anteriores; vuelve a escanear.', 'Le scan contient des données incomplètes. Les données précédentes sont conservées ; relancez le scan.', 'Skan zawiera niepełne dane. Poprzednie dane magazynów pozostają zachowane; zeskanuj ponownie.', 'A análise contém dados incompletos. Os dados anteriores foram preservados; tente novamente.', 'Скан содержит неполные данные. Предыдущие данные складов сохранены; повторите сканирование.', 'Скан містить неповні дані. Попередні дані складів збережено; повторіть сканування.', '扫描数据不完整。已保留原有仓库数据，请重新扫描。'],
+  'поз.': ['pol.', 'Pos.', 'items', 'uds.', 'obj.', 'poz.', 'itens', 'поз.', 'поз.', '项'],
+  'Детали доступны': ['Podrobnosti jsou k dispozici', 'Details verfügbar', 'Details available', 'Detalles disponibles', 'Détails disponibles', 'Szczegóły dostępne', 'Detalhes disponíveis', 'Детали доступны', 'Дані доступні', '详情可用'],
+  'уровень': ['úroveň', 'Stufe', 'level', 'nivel', 'niveau', 'poziom', 'nível', 'уровень', 'рівень', '级'],
   'Компаньон': ['Doprovod', 'Begleiter', 'Companion', 'Compañero', 'Compagnon', 'Towarzysz', 'Companheiro', 'Компаньон', 'Компаньйон', '伙伴'],
   'Разделы Chronum': ['Sekce Chronum', 'Chronum-Bereiche', 'Chronum sections', 'Secciones de Chronum', 'Sections Chronum', 'Sekcje Chronum', 'Secções Chronum', 'Разделы Chronum', 'Розділи Chronum', 'Chronum 模块'],
   'Последний отчёт': ['Poslední sestava', 'Letzter Bericht', 'Latest report', 'Último informe', 'Dernier rapport', 'Ostatni raport', 'Relatório mais recente', 'Последний отчёт', 'Останній звіт', '最近报告'],

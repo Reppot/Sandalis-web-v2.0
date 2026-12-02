@@ -103,10 +103,21 @@ export const topicCount = (c: Course) => c.sections.reduce((n, s) => n + s.topic
  * ![подпись](https://…) → картинка; **жирный**, __подчёркнутый__, *курсив*, [текст](https://…)
  * Пустая строка — новый абзац. */
 
-const SAFE_URL = /^https?:\/\//i;
 const SAFE_IMAGE_URL = /^https:\/\//i;
-const SAFE_RELATIVE_URL = /^\/(?![\\/])(?!.*\\)\S*$/;
 const SAFE_COURSE_MEDIA = /^\/api\/v1\/clan\/courses\/media\/[0-9a-f]{32}\.(?:png|jpe?g|gif|webp)$/i;
+
+function safeLinkUrl(value: string): boolean {
+  if (value.startsWith("/") && !value.startsWith("//") && !value.includes("\\") && !/[\u0000-\u001f]/.test(value)) return true;
+  try {
+    return new URL(value).protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+function safeImageUrl(value: string): boolean {
+  return SAFE_IMAGE_URL.test(value) || SAFE_COURSE_MEDIA.test(value);
+}
 
 export function parseRuns(text: string): Run[] {
   const out: Run[] = [];
@@ -118,7 +129,7 @@ export function parseRuns(text: string): Run[] {
     if (m[1] !== undefined) out.push([m[1], "b"]);
     else if (m[2] !== undefined) out.push([m[2], "u"]);
     else if (m[3] !== undefined) out.push([m[3], "i"]);
-    else if (SAFE_URL.test(m[5]) || SAFE_RELATIVE_URL.test(m[5])) out.push([m[4], "", m[5]]);
+    else if (safeLinkUrl(m[5])) out.push([m[4], "", m[5]]);
     else out.push([m[4], ""]);
     last = re.lastIndex;
   }
@@ -173,7 +184,7 @@ export function parseMarkup(title: string, summary: string, body: string, key: s
       ensureTopic().blocks.push({ t: "h", r: parseRuns(m[1].trim()) });
     } else if ((m = line.match(/^\s*!\[([^\]]*)\]\((\S+)\)\s*$/))) {
       flush();
-      if (SAFE_IMAGE_URL.test(m[2]) || SAFE_COURSE_MEDIA.test(m[2])) ensureTopic().blocks.push({ t: "img", src: m[2], w: 0, h: 0, alt: m[1] });
+      if (safeImageUrl(m[2])) ensureTopic().blocks.push({ t: "img", src: m[2], w: 0, h: 0, alt: m[1] });
     } else if ((m = line.match(/^(\s*)([-*•]|\d+[.)])\s+(.+)/))) {
       flush();
       ensureTopic().blocks.push({ t: "li", lvl: Math.min(3, Math.floor(m[1].length / 2)), o: /\d/.test(m[2]), r: parseRuns(m[3]) });

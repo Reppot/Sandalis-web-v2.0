@@ -24,6 +24,7 @@ from app.models.rbac import ClanMembership
 from app.models.stockpile import Stockpile
 from app.models.timer import Timer
 from app.services import discord_bot
+from app.services.singleton_jobs import run_singleton_pass
 
 log = logging.getLogger(__name__)
 
@@ -150,7 +151,7 @@ async def _clan(clan_id: str, now: datetime) -> int:
 
 async def watch() -> None:
     """Бесконечный цикл проверки (задача из main.lifespan)."""
-    while True:
+    async def run_pass() -> None:
         try:
             await check()
         except Exception:  # noqa: BLE001
@@ -170,4 +171,10 @@ async def watch() -> None:
             await notify_dispatch.dispatch()
         except Exception:  # noqa: BLE001
             log.warning("notification dispatch failed", exc_info=True)
+
+    while True:
+        try:
+            await run_singleton_pass("timer-alerts", run_pass)
+        except Exception:  # noqa: BLE001
+            log.warning("timer alerts scheduler pass failed", exc_info=True)
         await asyncio.sleep(INTERVAL_SEC)

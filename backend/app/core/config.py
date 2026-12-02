@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     DB_POOL_SIZE: int = 3
     DB_MAX_OVERFLOW: int = 2
     DB_POOL_RECYCLE: int = 1800
+    # Reverse proxies permitted to supply x-chronum-client-ip; production's Next
+    # proxy and local development both connect to the API over loopback.
+    TRUSTED_PROXY_IPS: str = "127.0.0.1,::1"
     DB_POOL_TIMEOUT: int = 10
     DB_CONNECT_TIMEOUT: int = 10
     DB_COMMAND_TIMEOUT: int = 30

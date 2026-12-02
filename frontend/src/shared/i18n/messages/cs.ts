@@ -1886,4 +1886,7 @@ export const cs: Partial<Record<MessageKey, string>> = {
   "progress.chooseStockpile": "Vyberte cílový sklad.",
   "game.w.material_unit": "Body za 100 volných surovin",
   "guide.shot.notesTitle": "Co zde můžete dělat",
+  "common.skipToContent": "Přejít k obsahu",
+  "training.zoomImage": "Zvětšit obrázek",
+  "training.image": "Obrázek kurzu",
 };

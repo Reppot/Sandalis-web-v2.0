@@ -1887,4 +1887,7 @@ export const de: Partial<Record<MessageKey, string>> = {
   "progress.chooseStockpile": "Wähle ein Ziellager.",
   "game.w.material_unit": "Punkte je 100 lose Rohstoffe",
   "guide.shot.notesTitle": "Was Sie hier tun können",
+  "common.skipToContent": "Zum Inhalt springen",
+  "training.zoomImage": "Bild vergrößern",
+  "training.image": "Kursbild",
 };

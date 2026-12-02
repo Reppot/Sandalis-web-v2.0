@@ -9,6 +9,8 @@
     "clan_context_missing": "Не вдалося визначити клан для запиту.",
     "clan_scope_violation": "Операцію заборонено: об’єкт {entity} належить іншому клану.",
     "db_unavailable": "База даних прокидається, повторіть запит за кілька секунд.",
+    "rate_limited": "Забагато запитів. Спробуйте ще раз через {seconds} с.",
+    "request_too_large": "Запит надто великий. Обмеження — {limit_mb} МБ.",
     "war_api_unavailable": "Сервер Foxhole War API недоступний — спробуйте пізніше.",
     "pyramid_unknown_items": "У піраміді невідомі предмети: {codes}",
     "pyramid_no_vehicles": "Техніку й споруди не можна додавати в піраміду: {codes}",

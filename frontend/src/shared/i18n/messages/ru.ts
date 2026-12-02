@@ -1929,6 +1929,9 @@ export const ru = {
   "progress.chooseStockpile": "Выберите склад назначения.",
   "game.w.material_unit": "Очки за 100 единиц россыпных ресурсов",
   "guide.shot.notesTitle": "Что здесь можно сделать",
+  "common.skipToContent": "Перейти к содержимому",
+  "training.zoomImage": "Увеличить изображение",
+  "training.image": "Изображение курса",
 } as const;
 
 export type MessageKey = keyof typeof ru;

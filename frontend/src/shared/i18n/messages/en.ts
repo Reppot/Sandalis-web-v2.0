@@ -1930,4 +1930,7 @@ export const en: Record<MessageKey, string> = {
   "progress.chooseStockpile": "Choose a destination stockpile.",
   "game.w.material_unit": "Points per 100 loose raw materials",
   "guide.shot.notesTitle": "What you can do here",
+  "common.skipToContent": "Skip to content",
+  "training.zoomImage": "Zoom image",
+  "training.image": "Course image",
 };

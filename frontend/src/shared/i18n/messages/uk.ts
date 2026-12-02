@@ -1887,4 +1887,7 @@ export const uk: Partial<Record<MessageKey, string>> = {
   "progress.chooseStockpile": "Виберіть склад призначення.",
   "game.w.material_unit": "Очки за 100 одиниць ресурсів розсипом",
   "guide.shot.notesTitle": "Що тут можна зробити",
+  "common.skipToContent": "Перейти до вмісту",
+  "training.zoomImage": "Збільшити зображення",
+  "training.image": "Зображення курсу",
 };

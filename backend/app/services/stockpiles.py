@@ -281,6 +281,8 @@ class StockpileService(ClanScopedService):
                 slot[0 if item.crated else 1] = min(slot[0 if item.crated else 1] + item.quantity, 1_000_000)
             merged_by_key[key] = merged
 
+        # Validate the complete replacement payload before writing any stockpile
+        # or item rows; a partial/unknown catalog entry must preserve old data.
         all_codes = {code for items in merged_by_key.values() for code in items}
         if all_codes:
             known = set((await self.session.execute(

@@ -1887,4 +1887,7 @@ export const fr: Partial<Record<MessageKey, string>> = {
   "progress.chooseStockpile": "Choisissez un dépôt de destination.",
   "game.w.material_unit": "Points par 100 ressources brutes en vrac",
   "guide.shot.notesTitle": "Ce que vous pouvez faire ici",
+  "common.skipToContent": "Aller au contenu",
+  "training.zoomImage": "Agrandir l’image",
+  "training.image": "Image du cours",
 };

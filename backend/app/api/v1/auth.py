@@ -9,7 +9,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-from fastapi import APIRouter, Cookie, Depends, Header, Query, Response, status
+from fastapi import APIRouter, Cookie, Depends, Header, Query, Request, Response, status
 from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -24,6 +24,7 @@ from app.api.deps import (
 from app.core.config import settings
 from app.core.errors import AppError, NotFoundError, PermissionDeniedError, UnauthorizedError
 from app.core.i18n import Translator, normalize_locale
+from app.core.rate_limit import enforce_rate_limit
 from app.core.permissions import ALL_PERMISSIONS, ClanRole, Scopes, has_scope, scopes_for
 from app.core.security import Principal, is_site_admin, issue_access_token
 from app.core.tenancy import bypass_clan_filter
@@ -222,20 +223,22 @@ async def update_locale(
 
 
 def _require_dev(dev_auth_key: str | None) -> None:
-    """Dev-only routes are always disabled in production."""
+    """Developer sign-in helpers are unavailable in production under all configurations."""
     if settings.ENV == "prod":
         raise PermissionDeniedError(message_key="dev.disabled", domain="auth", params={})
-    if settings.DEV_AUTH_SECRET and not secrets.compare_digest(dev_auth_key or "", settings.DEV_AUTH_SECRET):
-        raise PermissionDeniedError(message_key="dev.forbidden", domain="auth", params={})
+    if settings.DEV_AUTH_SECRET:
+        if not secrets.compare_digest(dev_auth_key or "", settings.DEV_AUTH_SECRET):
+            raise PermissionDeniedError(message_key="dev.forbidden", domain="auth", params={})
 
 
 # ---------------- token issuance -------------------------------------------- #
 @router.post(
     "/dev-token",
     response_model=TokenResponse,
-    summary="DEV-выдача JWT (доступна только вне production)",
+    summary="DEV/ADMIN-выдача JWT (только ENV != prod)",
 )
 async def issue_dev_token(
+    request: Request,
     payload: DevTokenRequest,
     response: Response,
     service: AuthServiceDep,
@@ -243,6 +246,7 @@ async def issue_dev_token(
     dev_auth_key: Annotated[str | None, Header(alias=settings.DEV_AUTH_HEADER)] = None,
 ) -> TokenResponse:
     _require_dev(dev_auth_key)
+    await enforce_rate_limit(request, scope="auth.dev-token", limit=10, window_seconds=600)
     token = await service.issue_dev_token(payload, translator.locale)
     _set_session_cookie(response, token.access_token)
     return token
@@ -253,7 +257,8 @@ async def issue_dev_token(
     response_model=TokenResponse,
     summary="Гостевой доступ: инструменты и каталог, без данных какого-либо клана",
 )
-async def guest_login(response: Response, service: AuthServiceDep) -> TokenResponse:
+async def guest_login(request: Request, response: Response, service: AuthServiceDep) -> TokenResponse:
+    await enforce_rate_limit(request, scope="auth.guest", limit=20, window_seconds=900)
     token = service.issue_guest_token()
     _set_session_cookie(response, token.access_token)
     return token
@@ -288,10 +293,12 @@ async def create_clan_token(
     },
 )
 async def discord_login(
+    request: Request,
     clan_id: Annotated[str | None, Query(max_length=64)] = None,
     return_to: Annotated[str | None, Query(max_length=512)] = None,
     select_server: Annotated[bool, Query()] = False,
 ) -> Response:
+    await enforce_rate_limit(request, scope="auth.discord-login", limit=20, window_seconds=600)
     if not settings.DISCORD_CLIENT_ID or not settings.DISCORD_CLIENT_SECRET:
         raise AppError(
             message_key="discord.disabled",
@@ -319,6 +326,7 @@ async def discord_login(
     },
 )
 async def discord_callback(
+    request: Request,
     service: AuthServiceDep,
     translator: AuthTranslator,
     code: Annotated[str | None, Query(max_length=512)] = None,
@@ -327,6 +335,7 @@ async def discord_callback(
     response_mode: Annotated[str | None, Query(alias="response", max_length=16)] = None,
     discord_error: Annotated[str | None, Query(alias="error", max_length=128)] = None,
 ) -> Response:
+    await enforce_rate_limit(request, scope="auth.discord-callback", limit=20, window_seconds=600)
     json_mode = response_mode == "json"
 
     try:
