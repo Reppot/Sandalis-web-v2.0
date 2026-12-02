@@ -91,5 +91,3 @@ pub(super) fn validate_mapdata_path(path: &Path) -> Result<PathBuf, String> {
     }
     Ok(canonical)
 }
-
-\n

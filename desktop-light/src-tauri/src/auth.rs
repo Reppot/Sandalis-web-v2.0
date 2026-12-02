@@ -208,5 +208,3 @@ pub(super) fn initialize_deep_links(app: &mut tauri::App) -> Result<(), Box<dyn 
     }
     Ok(())
 }
-
-\n

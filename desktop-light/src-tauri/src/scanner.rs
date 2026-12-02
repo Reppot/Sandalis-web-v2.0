@@ -369,5 +369,3 @@ fn optional_text(row: &Value, field: &str, max_chars: usize) -> Result<Option<St
         _ => Err("scan data is incomplete".to_owned()),
     }
 }
-
-\n

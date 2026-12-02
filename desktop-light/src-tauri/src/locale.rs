@@ -76,5 +76,3 @@ fn locale_from_windows_language(id: u16) -> Option<&'static str> {
         _ => return None,
     })
 }
-
-\n
