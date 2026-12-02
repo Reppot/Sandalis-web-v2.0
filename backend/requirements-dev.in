@@ -1,0 +1,5 @@
+# Development and CI dependencies. Compile with requirements-runtime.txt as a
+# constraints file so shared packages use the production versions.
+pytest>=8.3
+respx>=0.21         # мок httpx-транспорта для тестов Discord OAuth
+pip-tools>=7.4      # воспроизводимое обновление production lock-файла
