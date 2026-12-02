@@ -1866,4 +1866,7 @@ export const cs: Partial<Record<MessageKey, string>> = {
   "guide.shot.next": "Další obrazovka",
   "guide.shot.notes": "Poznámky k obrazovce",
   "guide.shot.notesTitle": "Co zde můžete dělat",
+  "common.skipToContent": "Přejít k obsahu",
+  "training.zoomImage": "Zvětšit obrázek",
+  "training.image": "Obrázek kurzu",
 };

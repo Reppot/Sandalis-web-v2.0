@@ -1,81 +1,84 @@
-# Chronomancer — Foxhole Logi (Windows)
+# Chronum desktop clients
 
-## Продолжение: компаньон и локальный MapData, 25.11.2026
+Chronum ships as two separate Windows applications:
 
-Главное окно Electron содержит закреплённую вкладку «Компаньон» и независимо открываемые/закрываемые вкладки разделов Chronomancer. Компаньон ищет `*_MapData.sav` в `%LOCALAPPDATA%\Foxhole\Saved\SaveGames`, а при отсутствии предлагает выбрать файл вручную. Выбранный путь хранится в настройках; watcher продолжает проверять его после скрытия окна в системный трей.
+- **Chronum** is the full Electron client. It contains the shared website interface, the local scanner companion, and desktop features.
+- **Chronum Light** is a compact Tauri client. It only finds `*_MapData.sav`, scans it locally, and synchronizes processed named-stockpile data.
 
-Разделы Chronomancer открываются через кнопку «+». Вкладки сайта в Electron скрывают отдельные боковую и нижнюю навигацию, чтобы контент занимал всю ширину и совпадал с темами сайта. Основная тема использует угольный фон, кроваво-красный акцент, маскота и медленный ASCII-вихрь с рябью от капель.
+Both clients keep the save file on the user's computer. They send only validated JSON for stockpiles that have names supplied by the game. Names are never synthesized from map coordinates or stockpile type.
 
-Renderer собирается существующим Next.js toolchain в статические страницы оболочки и разделов; Vite удалён из desktop toolchain. MapData обрабатывает `fs.exe` из Foxhole Stockpiles v1.4.0, поставляемый во время `prepare:fs` с pinned SHA-256 и MIT-лицензией в ресурсах приложения. Каждый вызов `fs sav --once` получает явный локальный JSON output override; промежуточный результат читается и удаляется. Внешние output handlers не используются.
+## Code map
 
-При проверке обновлённого `MapData.sav` (25.11.2026, 133375 байт) парсер вернул детали 1 объекта и предупредил о 9 закреплённых объектах без доступных игровых деталей. UI отображает их как недоступные, а не пустые. Сам файл сохранения не менялся; данные сканирования не отправлялись.
+| Area | Responsibility |
+| --- | --- |
+| `src/main.mjs` | Electron composition root: startup, window lifecycle, trusted IPC registration, and local app protocol. Keep feature rules in focused modules. |
+| `src/api-transport.mjs` | Fixed-origin API requests, safe route diagnostics, retries for idempotent reads, and network classification. |
+| `src/save-scanner.mjs` | Finds and scans local saves, manages polling/watching, report persistence, temporary-file cleanup, and status publication. |
+| `src/system-locale.mjs` | Resolves the first-launch locale from the Windows keyboard layout and system-locale fallback. |
+| `src/scan-contract.mjs` | Converts parser output into the versioned API payload. Rejects malformed rows instead of silently omitting them. |
+| `src/scan-sync.mjs` | Queues uploads, checks the active clan, retries temporary failures, and stores successful payload hashes. |
+| `src/update-controller.mjs` | Checks, downloads, and installs Electron updates. |
+| `src/discord-context.mjs` | Resolves signed-in profile, server-selection flow, and desktop auth handoff. |
+| `renderer/` | Shared desktop shell and companion interface. Strings are translated in all ten supported locales. |
+| `../desktop-light/src-tauri/src/` | Tauri commands, Discord handoff, Windows locale detection, and the local Light scanner. |
+| `../backend/app/schemas/stockpile.py` | Strict API request and response contracts for scan imports. |
+| `../backend/app/services/stockpiles.py` | Validates catalog codes and atomically replaces contents for each imported named stockpile. |
+| `../.github/workflows/chronum-release.yml` | Validates product versions, builds both Windows installers, and publishes versioned artifacts. |
 
-## Обновление проверки 18.11.2026
+## Data and authorization rules
 
-Исправлены фильтр «Все категории», поиск и сортировка рецептов, выдача отдельных глав руководства и локальные ошибки отсутствующих предметов. Первый запуск без session-cookie сразу показывает вход и гостевой режим; проверка существующей сессии ограничена 8 секундами. Session-токены удаляются из ответов авторизации до передачи интерфейсу.
+- `MapData.sav` is read by the bundled `fs.exe`; the source save is never uploaded.
+- A scan payload contains the in-game stockpile name, type, hex, coordinates, and processed item rows.
+- A malformed row blocks that full-client upload. The old server inventory remains intact until the API accepts a complete payload.
+- The API validates every item code before changing rows and commits the replacement in one transaction.
+- A `401` means the session expired. A `403` means the signed-in user lacks permission and must not clear the session.
+- Electron renderer code gets narrowly scoped IPC methods, not Node access or general file access. Tauri exposes explicit commands for the same reason.
 
-Добавлена команда `npm.cmd --prefix desktop run typecheck` и workflow `.github/workflows/desktop-windows.yml`. После публикации изменений его можно запустить вручную в GitHub Actions: он проверяет типы и тесты, собирает NSIS для Windows x64 и сохраняет установщик и созданный lock-файл в артефакт `Chronomancer-Windows-x64`. Workflow пока не запускался; сайт он не развёртывает.
+## Localization
 
-Текущая desktop-сборка использует Next.js static export для `app://sindaris`, а общий сайт продолжает использовать обычный Next.js server build.
+The clients support Czech, German, English, Spanish, French, Polish, Portuguese, Russian, Ukrainian, and Chinese. The first launch follows the primary Windows keyboard layout; if that layout is not supported, Chronum uses the Windows system locale and then English. A saved in-app choice takes precedence on later launches.
 
-npm при установке сообщил о 12 уязвимостях (5 moderate, 7 high). Онлайн-проверка из рабочей среды заблокирована доступом к npm; результат `audit --offline` без advisory-базы не подтверждает отсутствие проблем. Не применять `audit fix --force` без разбора отчёта. Для получения отчёта из обычного PowerShell: `npm.cmd --prefix desktop audit --json > desktop/npm-audit.json`.
+When adding visible copy, add it to all ten locale dictionaries. Avoid using untranslated Russian source strings as the fallback for another selected language.
 
-Разбор MapData для вкладки-компаньона выполняется локальным fs.exe. Импорт MapData в существующих разделах сайта пока продолжает использовать сервер. Отправка наблюдений компаньона выключена; адреса и поля отправки не настроены.
+## Local development
 
-Первый этап переноса: Electron запускает **локально собранный общий React-интерфейс** из `frontend/src`, а не открывает сайт целиком. Каталог, рецепты, контент, иконки и шрифты находятся в приложении. Поиск работает в Node Worker. Клановый API остаётся на существующем Render-сервере.
+Use Node.js 22.12 or newer. Rust is required only to build Chronum Light.
 
-## Запуск
-
-Нужны Node.js 22.12+ (либо поддерживаемая более новая версия) и доступ к npm/GitHub для загрузки Electron. Rust, Python, PostgreSQL и Docker пользователю приложения не нужны.
-
-Из корня репозитория в PowerShell:
+From the repository root in PowerShell:
 
 ```powershell
-# Пропустить, если зависимости frontend уже установлены.
 npm.cmd --prefix frontend ci
-npm.cmd --prefix desktop install
-npm.cmd --prefix desktop test
+npm.cmd --prefix desktop ci
+npm.cmd --prefix desktop run typecheck
 npm.cmd --prefix desktop run dev
 ```
 
-При первом успешном install сохранить созданный `desktop/package-lock.json` в git. В дальнейшем использовать `npm ci`. Lock-файл не изготовлен вручную: в среде разработки 18.11.2026 npm registry недоступен (ENOTFOUND).
+`main.mjs` is the composition root. Add scan behavior to `save-scanner.mjs`, request and connectivity behavior to `api-transport.mjs`, payload compatibility to `scan-contract.mjs`, upload policy to `scan-sync.mjs`, locale selection to `system-locale.mjs`, and Discord session behavior to `discord-context.mjs`. Keep renderer access behind the explicit methods in `src/preload.cjs`; do not expose Node APIs or broad filesystem access. New module boundaries should receive external services through function parameters rather than importing Electron globals directly.
 
-## Windows-установщик
+For Chronum Light:
+
+```powershell
+npm.cmd --prefix desktop-light ci
+npm.cmd --prefix desktop-light run build
+```
+
+Build commands for Windows installers:
 
 ```powershell
 npm.cmd --prefix desktop run dist:win
+npm.cmd --prefix desktop-light run bundle:win
 ```
 
-Ожидаемый результат: `desktop/release/Chronum-Setup-0.1.45.exe`. Команда создаёт установщик, но не публикует его. Установщик не подписан сертификатом издателя; публикация выполняется отдельным GitHub Actions workflow.
+## Versioning and releases
 
-## Что работает локально по реализации
+Keep the full and Light client versions aligned. The version must match across each client's `package.json` and lock file, plus `desktop-light/src-tauri/Cargo.toml` and `tauri.conf.json`. The release workflow checks these values and checks that a pushed tag matches them.
 
-- Общий интерфейс сайта без отдельной копии JSX.
-- Гостевой доступ без серверной авторизации, каталог с фильтрами и пагинацией, рецепты и существующие калькуляторы.
-- Ресурсы из backend/static и frontend/public; локальный контент с переводами.
-- localStorage интерфейса в отдельном постоянном Electron-профиле. Секреты серверов не включаются в пакет.
+For a release, update those manifests and add `desktop/release-notes/<version>.md`, then push a `v<version>` tag. GitHub Actions builds the full installer and Light installer, stages SHA-256 checksums, and publishes the release. A regular push does not publish an installer. The workflow never needs a user to download a loose support file alongside the installer.
 
-Справочники берутся из файлов текущего checkout, а не автоматически из production. Для обновления требуется новая сборка. Локальные данные — JSON-снимок публичных справочников, **не SQLite и не зеркало клановой базы**.
+## Before release
 
-## Авторизация и онлайн-функции
-
-Вход через Discord открывается в отдельном изолированном окне без Node/preload. После штатного callback возвращается локальный интерфейс с состоянием выбора клана; сессия хранится в Chromium cookie-хранилище отдельного partition `persist:sindaris-desktop`.
-
-У запросов API фиксированный сервер. Renderer не получает универсальный IPC/файловые операции, cookies не передаются ему. Redirect в API не выполняются автоматически. Результат ошибки сервера сохраняется как ошибка, а не подменяется успешным кешем.
-
-Совместимость Discord с Electron-окном **ещё не проверена реальным запуском**. При блокировке embedded login потребуется системный браузер и серверный одноразовый обмен, а не ручное копирование токенов. Выбор клана, выход, 401 и повторный вход обязательны для проверки до релиза.
-
-Операции, склады, общие планы, почта и Discord требуют интернета. MapData/текстовый импорт пока используют сервер. Очереди офлайн-изменений, разрешения конфликтов, локальная БД, системные push и автообновление относятся к следующему этапу. Служебный service worker/PWA сайта не включён в Electron.
-
-## Проверки перед распространением
-
-1. Чистая установка и запуск installer на Windows без Node/Python/Docker.
-2Viv. Первый запуск без интернета → гостевой доступ → поиск, MPF/Factory/Refinery/Facility расчёты и экспорт.
-3. Вход Discord → выбор существующего клана → чтение данных → выход → повторный вход. Проверка cookies и отсутствия доступа к данным после выхода.
-4. Ошибка API, 401, пробуждение Render Free, закрытие auth window, внешние ссылки.
-5. Статические файлы, Tailwind-утилиты, шрифты, темы, русская/английская локализация.
-6. На тестовом клане: заказ/поставка/планирование. Production-данные для smoke-test не менять.
-
-## Статус проверки реализации
-
-Next.js static export и desktop TypeScript-проверка выполнены. NSIS собран: `desktop/release/Sindaris-Setup-0.1.2.exe` (301,498,091 байт). GUI installer smoke-test пока не выполнялся.
+- Run the desktop type check and production build.
+- Compile the Tauri client for Windows and inspect its version label and permission-denied path.
+- On a Windows machine, install and launch both installers; verify the default locale, file discovery, manual file selection, local scan, Discord sign-in, `401`, and `403` behavior.
+- Confirm a rejected scan leaves existing server inventory unchanged and an accepted scan updates only named stockpiles.
+- Confirm release tag, manifest versions, installer filenames, release notes, and checksum manifest all use the same version.

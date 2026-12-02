@@ -4,7 +4,7 @@ import uuid
 from datetime import date
 from typing import Annotated, Sequence
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Query, Response, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Query, Request, Response, UploadFile, status
 from sqlalchemy import select
 
 from app.api.deps import (
@@ -15,6 +15,8 @@ from app.api.deps import (
 )
 from app.core.errors import AppError, NotFoundError
 from app.core.i18n import Translator
+from app.core.rate_limit import enforce_rate_limit
+from app.core.limits import MAX_IMAGE_BYTES
 from app.core.permissions import Scopes
 from app.core.security import Principal
 from app.models.report import OrderReport, ReportStatus
@@ -45,7 +47,6 @@ router = APIRouter(prefix="/reports", tags=["reports"])
 settings_router = APIRouter(prefix="/clan", tags=["clan"])
 
 ReportsTranslator = Annotated[Translator, Depends(domain_translator("reports"))]
-MAX_IMAGE_BYTES = 8 * 1024 * 1024     # лимит вложения Discord без Nitro
 
 
 async def get_report_service(
@@ -318,10 +319,19 @@ async def delete_report(report_id: uuid.UUID, service: ServiceDep, background: B
     dependencies=[Depends(PermissionChecker([Scopes.REPORTS_DISCORD]))],
 )
 async def send_to_discord(
+    request: Request,
     report_id: uuid.UUID,
     service: ServiceDep,
+    principal: CurrentPrincipal,
     image: Annotated[UploadFile | None, File(description="PNG первой страницы рапорта")] = None,
 ) -> DiscordSent:
+    await enforce_rate_limit(
+        request,
+        scope="reports.discord-upload",
+        limit=12,
+        window_seconds=600,
+        identity=f"{principal.subject_type}:{principal.user_id}",
+    )
     attachment: tuple[str, bytes] | None = None
     if image is not None:
         data = await image.read(MAX_IMAGE_BYTES + 1)

@@ -7,11 +7,13 @@ import uuid
 from datetime import date
 from typing import Annotated, Any
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Query, Response, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Query, Request, Response, UploadFile, status
 from sqlalchemy import select
 
 from app.api.deps import CurrentPrincipal, DbDep, PermissionChecker
 from app.core.errors import AppError, NotFoundError
+from app.core.rate_limit import enforce_rate_limit
+from app.core.limits import MAX_BRIEF_IMAGES, MAX_IMAGE_BYTES
 from app.core.permissions import Scopes
 from app.core.security import Principal
 from app.models.operation import ClanOperation
@@ -39,8 +41,6 @@ CanCreate = [Depends(PermissionChecker([Scopes.OPERATIONS_CREATE]))]
 CanAttend = [Depends(PermissionChecker([Scopes.OPERATIONS_ATTEND]))]
 
 MAX_OPERATIONS = 500
-MAX_BRIEF_IMAGES = 6
-MAX_IMAGE_BYTES = 8 * 1024 * 1024     # лимит вложения Discord без Nitro
 
 
 def _member(principal: Principal) -> bool:
@@ -285,10 +285,18 @@ async def stage_done(operation_id: uuid.UUID, stage_id: str, payload: StageDone,
              description="Текст брифинга (без скрытого) и, по желанию, PNG снимков карты (сформированы клиентом).")
 async def post_brief(
     operation_id: uuid.UUID,
+    request: Request,
     principal: CurrentPrincipal,
     session: DbDep,
     images: Annotated[list[UploadFile] | None, File(description="PNG снимков карты операции")] = None,
 ) -> dict[str, bool]:
+    await enforce_rate_limit(
+        request,
+        scope="operations.brief-upload",
+        limit=12,
+        window_seconds=600,
+        identity=f"{principal.subject_type}:{principal.user_id}",
+    )
     row = await _get(session, operation_id)
     _editor(principal, row)
     files: list[tuple[str, bytes]] = []

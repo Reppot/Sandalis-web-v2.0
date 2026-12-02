@@ -1,0 +1,9 @@
+"""Request and domain size limits shared by routes, schemas, and ASGI middleware."""
+
+MIB = 1024 * 1024
+MAX_SAV_BYTES = 64 * MIB
+MAX_IMAGE_BYTES = 8 * MIB
+MAX_BRIEF_IMAGES = 6
+MAX_STOCKPILE_IMPORT_BYTES = 8 * MIB
+MAX_STOCKPILE_IMPORT_ITEMS = 50_000
+MULTIPART_OVERHEAD_BYTES = 512 * 1024

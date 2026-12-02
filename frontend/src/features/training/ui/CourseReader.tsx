@@ -31,7 +31,7 @@ const Img: React.FC<{ src: string; w: number; h: number; alt?: string; onZoom: Z
   const t = useT();
   const label = alt?.trim() || t("training.form.imageAltFallback");
   return (
-    <button type="button" className="course-img" aria-label={label + ": " + t("donate.zoom")} onClick={() => onZoom(imageSrc, alt ?? "")} style={w ? { width: Math.max(w, 160) } : undefined}>
+    <button type="button" className="course-img" aria-label={label + ": " + t("donate.zoom")} onClick={() => onZoom(imageSrc, alt ?? "")} style={{ ...(w ? { width: Math.max(w, 160) } : {}), aspectRatio: w && h ? `${w} / ${h}` : "16 / 9" }}>
       {/* eslint-disable-next-line @next/next/no-img-element -- URL может вести на внутренний API или внешний хост */}
       <img src={imageSrc} alt={alt ?? ""} width={w || undefined} height={h || undefined} loading="lazy" referrerPolicy="no-referrer" />
       <span className="course-img-zoom" aria-hidden><Icon name="search" size={14} /></span>

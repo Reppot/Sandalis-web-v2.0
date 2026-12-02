@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, File, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Query, Request, UploadFile
 
 from app.api.deps import (
     ClanSession,
@@ -11,6 +11,8 @@ from app.api.deps import (
     domain_translator,
 )
 from app.core.errors import AppError
+from app.core.rate_limit import enforce_rate_limit
+from app.core.limits import MAX_SAV_BYTES
 from app.core.i18n import Translator
 from app.core.permissions import Scopes
 from app.domain.catalog.parsers import ParsedLine
@@ -33,9 +35,6 @@ recipes_router = APIRouter(prefix="/recipes", tags=["catalog"])
 
 CatalogTranslator = Annotated[Translator, Depends(domain_translator("catalog"))]
 CatalogRead = [Depends(PermissionChecker([Scopes.CATALOG_READ]))]
-
-MAX_SAV_BYTES = 64 * 1024 * 1024
-
 
 async def get_catalog_service(
     session: ClanSession,
@@ -118,9 +117,18 @@ async def resolve_names(payload: ResolveRequest, service: ServiceDep) -> list[Re
     dependencies=CatalogRead,
 )
 async def scan_save(
+    request: Request,
     service: ServiceDep,
+    principal: CurrentPrincipal,
     file: Annotated[UploadFile, File(description="MapData.sav")],
 ) -> ScanResult:
+    await enforce_rate_limit(
+        request,
+        scope="items.scan",
+        limit=30,
+        window_seconds=600,
+        identity=f"{principal.subject_type}:{principal.user_id}",
+    )
     buf = await file.read(MAX_SAV_BYTES + 1)
     if len(buf) > MAX_SAV_BYTES:
         raise AppError(

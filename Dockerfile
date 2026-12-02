@@ -33,7 +33,7 @@ COPY --from=web /usr/local/bin/node /usr/local/bin/node
 
 WORKDIR /app/backend
 COPY backend/requirements-runtime.txt ./
-RUN pip install -r requirements-runtime.txt
+RUN pip install --require-hashes --no-cache-dir -r requirements-runtime.txt
 COPY backend/ ./
 
 WORKDIR /app/web

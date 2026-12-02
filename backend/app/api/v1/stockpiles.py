@@ -55,7 +55,10 @@ ServiceDep = Annotated[StockpileService, Depends(get_stockpile_service)]
     summary="Пакетный импорт обработанных именованных складов Foxhole",
     dependencies=[Depends(PermissionChecker([Scopes.STOCKPILES_ITEMS]))],
 )
-async def import_game_scan(payload: GameScanImport, service: ServiceDep) -> GameScanImportResult:
+async def import_game_scan(
+    payload: GameScanImport,
+    service: ServiceDep,
+) -> GameScanImportResult:
     created, updated, item_rows = await service.import_game_scan(payload)
     return GameScanImportResult(
         created=created, updated=updated, item_rows=item_rows,

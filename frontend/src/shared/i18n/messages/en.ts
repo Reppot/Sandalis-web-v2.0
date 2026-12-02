@@ -1910,4 +1910,7 @@ export const en: Record<MessageKey, string> = {
   "guide.shot.next": "Next screen",
   "guide.shot.notes": "Screen notes",
   "guide.shot.notesTitle": "What you can do here",
+  "common.skipToContent": "Skip to content",
+  "training.zoomImage": "Zoom image",
+  "training.image": "Course image",
 };
