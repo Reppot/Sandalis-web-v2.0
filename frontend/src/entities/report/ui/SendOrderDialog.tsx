@@ -50,7 +50,7 @@ export const SendOrderDialog: React.FC<{
     setDestination(defaultKind === "stockpile" ? meta?.stockpile ?? "" : "");
     setRegion(defaultKind === "stockpile" ? "" : meta?.region ?? "");
     setTown("");
-  }, [open, defaultKind, meta?.stockpile, meta?.region]);
+  }, [open, defaultKind, meta?.stockpile, meta?.stockpile_id, meta?.region]);
 
   const total = lines.reduce((n, l) => n + l.quantity, 0);
 
@@ -60,10 +60,11 @@ export const SendOrderDialog: React.FC<{
     setBusy(true);
     // для бункера и завода в шапку заказа идут выбранные гекс и город (+ уточнение)
     const where = needsPlace ? [town.trim(), destination.trim()].filter(Boolean).join(" — ").slice(0, 80) : destination.trim();
+    const stockpileId = kind === "stockpile" && destination === (meta?.stockpile ?? "") ? meta?.stockpile_id ?? null : null;
     try {
       const r = await reportApi.create({
         title: title.trim() || undefined,
-        meta: { region: (needsPlace ? region : meta?.region) || null, type: kind, stockpile: where || null },
+        meta: { region: (needsPlace ? region : meta?.region) || null, type: kind, stockpile: where || null, stockpile_id: stockpileId },
         lines: lines.map(({ name, item_code, quantity, unit }) => ({ name, item_code, quantity, unit })),
       });
       notify({ title: t("builder.accepted"), message: r.message, tone: "success" });

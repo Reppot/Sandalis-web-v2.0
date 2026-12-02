@@ -36,6 +36,7 @@
     "guild_not_owned": "你不是这个 Discord 服务器的所有者。",
     "clan_not_member": "你不是这个军团的成员。",
     "nothing_selected": "请选择服务器或军团。",
+    "faction_required": "创建氏族前请选择阵营。",
     "clan_created": "军团“{clan}”已关联到你的 Discord 服务器。你是指挥官。",
     "signed_in": "欢迎，{name}。",
     "joined": "你已加入军团“{clan}”的终端。",

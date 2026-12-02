@@ -28,6 +28,7 @@ import {
   timeUnits,
   useI18n,
   useNotify,
+  useConfirm,
   usePaged,
   type IconName,
   type MessageKey,
@@ -68,6 +69,7 @@ export const StockpilesWorkspace: React.FC<{ can: Can }> = ({ can }) => {
   const [monitor, setMonitor] = React.useState<{ region: string; location: string } | null>(null);
   const [shown, setShown] = React.useState<Set<string>>(new Set());
   const [contents, setContents] = React.useState<Stockpile | null>(null);
+  const [armedDelete, confirmDelete] = useConfirm(3500);
   // содержимое складов видно всегда; здесь — склады, где его свернули вручную
   const [collapsed, setCollapsed] = React.useState<Set<string>>(new Set());
   const toggle = (id: string, open?: boolean) =>
@@ -125,6 +127,21 @@ export const StockpilesWorkspace: React.FC<{ can: Can }> = ({ can }) => {
   }, [rows, query, filter, stateOf]);
   const page = usePaged(visible, 30, `${query}|${filter}`);
   const managed = managedId ? timers.find((tm) => tm.id === managedId) ?? null : null;
+
+  const deleteStockpile = (stockpile: Stockpile) => confirmDelete(`stockpile:${stockpile.id}`, () => {
+    void (async () => {
+      try {
+        await stockpileApi.delete(stockpile.id);
+        if (contents?.id === stockpile.id) setContents(null);
+        setCollapsed((prev) => { const next = new Set(prev); next.delete(stockpile.id); return next; });
+        setShown((prev) => { const next = new Set(prev); next.delete(stockpile.id); return next; });
+        await refresh();
+        notify({ title: t("stock.stockpile"), message: t("stock.deleted", { name: stockpile.name }), tone: "warning" });
+      } catch (err) {
+        notify({ title: t("stock.stockpile"), message: errorText(err, t("stock.deleteFailed")), tone: "danger" });
+      }
+    })();
+  });
 
   return (
     <div className="flex flex-col gap-4">
@@ -200,6 +217,8 @@ export const StockpilesWorkspace: React.FC<{ can: Can }> = ({ can }) => {
               onManage={() => row.timer && setManagedId(row.timer.id)}
               onEdit={() => row.stockpile && setEditing(row.stockpile)}
               onContents={() => row.stockpile && setContents(row.stockpile)}
+              confirmingDelete={Boolean(row.stockpile && armedDelete === `stockpile:${row.stockpile.id}`)}
+              onDelete={() => row.stockpile && deleteStockpile(row.stockpile)}
               expanded={Boolean(row.stockpile && !collapsed.has(row.stockpile.id))}
               onToggleItems={() => row.stockpile && toggle(row.stockpile.id)}
               onMonitor={() => row.stockpile && setMonitor({ region: row.stockpile.region, location: row.stockpile.name })}
@@ -241,10 +260,12 @@ const StockpileCard: React.FC<{
   onManage: () => void;
   onEdit: () => void;
   onContents: () => void;
+  confirmingDelete: boolean;
+  onDelete: () => void;
   expanded: boolean;
   onToggleItems: () => void;
   onMonitor: () => void;
-}> = ({ row, now, can, revealed, onReveal, onManage, onEdit, onContents, expanded, onToggleItems, onMonitor }) => {
+}> = ({ row, now, can, revealed, onReveal, onManage, onEdit, onContents, confirmingDelete, onDelete, expanded, onToggleItems, onMonitor }) => {
   const { t } = useI18n();
   const notify = useNotify();
   const { media } = useContent();
@@ -268,7 +289,7 @@ const StockpileCard: React.FC<{
           <div className="truncate text-[1.02rem] font-semibold tracking-[-0.01em] text-fg">{s?.name ?? timer?.title}</div>
           <div className="clan-stockpile-meta flex items-center gap-1">
             <Icon name="map" size={13} />
-            {s?.region ?? "—"}{s?.town ? ` · ${s.town}` : ""}{kind ? ` · ${t(kind.label)}` : ""}
+            {s?.region ?? "—"}{s?.town ? ` · ${s.town}` : ""}{kind ? ` · ${t(kind.label)}` : ""}{s?.gameType ? ` · ${s.gameType}` : ""}{s?.gameX != null && s?.gameY != null ? ` · ${s.gameX.toFixed(3)}, ${s.gameY.toFixed(3)}` : ""}
           </div>
           <div className="stockpile-card-info">
             <span className="flex items-center gap-1.5">
@@ -338,6 +359,12 @@ const StockpileCard: React.FC<{
           {s && can(Scopes.STOCKPILES_EDIT) ? (
             <button className="btn btn-icon" title={t("clan.editStockpile")} aria-label={t("clan.editStockpile")} onClick={onEdit}>
               <Icon name="edit" size={16} />
+            </button>
+          ) : null}
+          {s && can(Scopes.STOCKPILES_DELETE) ? (
+            <button type="button" className={`btn ${confirmingDelete ? "btn-danger" : ""}`} title={t("stock.delete")} onClick={onDelete}>
+              <Icon name="trash" size={15} />
+              {confirmingDelete ? t("common.delete") : t("stock.delete")}
             </button>
           ) : null}
         </div>

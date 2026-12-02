@@ -12,6 +12,7 @@
     "war_api_unavailable": "Сервер Foxhole War API недоступний — спробуйте пізніше.",
     "pyramid_unknown_items": "У піраміді невідомі предмети: {codes}",
     "pyramid_no_vehicles": "Техніку й споруди не можна додавати в піраміду: {codes}",
+    "pyramid_faction_mismatch": "Конфігурація має відповідати вибраній фракції клану: {faction}.",
     "pyramid_too_many": "У клану вже {n} власних конфігурацій — видаліть одну, щоб зберегти нову.",
     "pyramid_name_taken": "Конфігурація «{name}» уже є — виберіть іншу назву.",
     "pyramid_config_not_found": "Конфігурацію не знайдено — можливо, її вже видалили.",

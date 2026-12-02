@@ -178,3 +178,13 @@ export const integrationsApi = {
     return apiClient.put("/api/v1/clan/settings", { timer_ping_role_id: roleId ?? "", timer_warn_minutes: minutes });
   },
 };
+
+export type ClanFaction = "wardens" | "colonials";
+export const factionApi = {
+  read(): Promise<{ faction: ClanFaction | null }> {
+    return apiClient.get("/api/v1/clan/faction");
+  },
+  save(faction: ClanFaction): Promise<{ faction: ClanFaction }> {
+    return apiClient.put("/api/v1/clan/faction", { faction });
+  },
+};

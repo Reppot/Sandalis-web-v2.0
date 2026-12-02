@@ -34,6 +34,8 @@ class Clan(Base, TimestampMixin):
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     default_locale: Mapped[str] = mapped_column(String(8), default="en", nullable=False)
+    # Current-war faction. Existing clans choose one later in Management.
+    faction: Mapped[str | None] = mapped_column(String(16), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     # Discord-сервер клана: его владелец (флаг owner из OAuth scope=guilds) — owner клана
     discord_guild_id: Mapped[str | None] = mapped_column(String(32), nullable=True, unique=True)

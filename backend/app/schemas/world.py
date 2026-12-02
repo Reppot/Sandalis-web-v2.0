@@ -70,7 +70,8 @@ class MapRegionRead(BaseModel):
 class WorldMapRead(BaseModel):
     """Суточный снимок карты войны для «Планирования» (кеш сервера)."""
     war_number: int | None
-    phase: Literal["conquest", "resistance"]   # resistance — между войнами, построек нет
+    phase: Literal["conquest", "resistance", "unknown"]   # unknown — локальная карта при недоступном API
+    availability: Literal["live", "stale", "offline"] = "live"
     winner: Literal["colonials", "wardens"] | None
     updated_at: str
     next_update_at: str

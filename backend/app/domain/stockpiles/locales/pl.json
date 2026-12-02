@@ -7,6 +7,7 @@
     "name_taken": "Magazyn o nazwie „{name}” już istnieje.",
     "scan_duplicate": "Skan zawiera powielony wpis magazynu.",
     "scan_name_conflict": "Ta nazwa magazynu z gry jest już używana przez inny magazyn klanu. Zmień nazwę wpisu lub rozwiąż konflikt.",
+    "scan_identity_conflict": "Magazyn gry z tym typem, heksami i współrzędnymi został już dodany.",
     "synced": "Zsynchronizowano magazyn „{name}”: pozycji {count}."
   },
   "scan": {

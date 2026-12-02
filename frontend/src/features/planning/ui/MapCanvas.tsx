@@ -511,6 +511,7 @@ export const MapCanvas: React.FC<{
   const scale = view?.scale ?? 0.1;
   const live = viewRef.current ?? view;
   const resistance = data.phase === "resistance";
+  const noDynamicData = data.availability === "offline";
   const isInSelectedRegion = React.useCallback((p: Point) => data.regions.some((region) => {
     if (!selectedRegions.has(region.key)) return false;
     const x = (p.x - hexLeft(region.col)) / HEX_W;
@@ -555,9 +556,9 @@ export const MapCanvas: React.FC<{
       {view ? (
         <div ref={world} className="planning-world" style={{ ...(live ? worldStyle(live) : {}), width: Math.max(0, mapBounds.minX + mapBounds.w), height: Math.max(0, mapBounds.minY + mapBounds.h) }}>
           {visibleRegions.map((r) => (
-            <Hex key={r.key} region={r} hidden={hidden} scale={scale} showItems={!resistance && selectedRegions.has(r.key)} selected={selectedRegions.has(r.key)} selecting={selectingRegions} onToggleRegion={onToggleRegion} />
+            <Hex key={r.key} region={r} hidden={hidden} scale={scale} showItems={!resistance && !noDynamicData && selectedRegions.has(r.key)} selected={selectedRegions.has(r.key)} selecting={selectingRegions} onToggleRegion={onToggleRegion} />
           ))}
-          {resistance || selectingRegions ? <svg className="planning-hex-boundaries" style={{ left: mapBounds.minX, top: mapBounds.minY, width: mapBounds.w, height: mapBounds.h }} viewBox={`${mapBounds.minX} ${mapBounds.minY} ${mapBounds.w} ${mapBounds.h}`} aria-hidden="true">
+          {resistance || noDynamicData || selectingRegions ? <svg className="planning-hex-boundaries" style={{ left: mapBounds.minX, top: mapBounds.minY, width: mapBounds.w, height: mapBounds.h }} viewBox={`${mapBounds.minX} ${mapBounds.minY} ${mapBounds.w} ${mapBounds.h}`} aria-hidden="true">
             {visibleRegions.map((region) => {
               const selected = selectedRegions.has(region.key);
               const points = regionHexPoints(region);
@@ -627,7 +628,7 @@ const Hex: React.FC<{ region: MapRegion; hidden: Set<MapKind>; scale: number; sh
       {/* обзор — 256 px; выбранный гекс использует 2× копию официальной карты War API */}
       <img src={assetUrl(`/api/v1/assets/maps/hex/${selected ? "2x/" : detailed ? "" : "sm/"}${region.slug}.webp`) ?? ""} alt={region.name} width={HEX_W} height={HEX_H} draggable={false} decoding="async" loading="lazy" />
       {selecting ? <span className="planning-hex-select-label">{region.name}</span> : null}
-      {scale > 0.3
+      {scale > 0.3 && region.labels.length > 0
         ? labels.map((l) => (
             <span key={l.text} className={cn("planning-town", !l.major && "is-minor")} style={{ left: l.x * HEX_W, top: l.y * HEX_H, transform: `scale(var(--inv)) translate(-50%, ${l.major ? "3px" : "-50%"})` }}>{l.text}</span>
           ))

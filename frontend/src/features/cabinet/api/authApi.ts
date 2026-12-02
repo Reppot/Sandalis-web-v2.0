@@ -61,7 +61,8 @@ interface DiscordSetupDto {
   memberships: { clan_id: string; clan_name: string; role: ClanRole }[];
 }
 
-export type SetupChoice = { guildId: string } | { clanId: string } | { joinClanId: string };
+export type ClanFaction = "wardens" | "colonials";
+export type SetupChoice = { guildId: string; faction?: ClanFaction } | { clanId: string } | { joinClanId: string };
 
 export const authApi = {
   discordLoginUrl(options: { returnTo?: string } = {}): string {
@@ -85,7 +86,7 @@ export const authApi = {
   async completeSetup(choice: SetupChoice): Promise<UserSession> {
     await apiClient.post<TokenResponseDto>(
       "/api/v1/auth/discord/setup",
-      "guildId" in choice ? { guild_id: choice.guildId } : "joinClanId" in choice ? { join_clan_id: choice.joinClanId } : { clan_id: choice.clanId },
+      "guildId" in choice ? { guild_id: choice.guildId, ...(choice.faction ? { faction: choice.faction } : {}) } : "joinClanId" in choice ? { join_clan_id: choice.joinClanId } : { clan_id: choice.clanId },
     );
     return this.getMe();
   },
@@ -108,6 +109,14 @@ export const authApi = {
   /** Язык интерфейса в профиле — тот же выбор на других устройствах и в десктоп-клиенте. */
   async setLocale(locale: string): Promise<void> {
     await apiClient.put<MeReadDto>("/api/v1/auth/me/locale", { locale });
+  },
+
+  /** Разработчик сайта: все кланы и вход в любой с правами командира. */
+  factionVisibility(): Promise<{ show_both_factions: boolean }> {
+    return apiClient.get("/api/v1/content/faction-settings");
+  },
+  setFactionVisibility(showBothFactions: boolean): Promise<{ show_both_factions: boolean }> {
+    return apiClient.put("/api/v1/content/faction-settings", { show_both_factions: showBothFactions });
   },
 
   /** Разработчик сайта: все кланы и вход в любой с правами командира. */

@@ -98,7 +98,29 @@ def test_map_keeps_last_snapshot_when_war_api_fails(db):
             with respx.mock(assert_all_called=False) as mock:
                 mock.get(f"{ROOT}/war").mock(side_effect=httpx.ConnectError("down"))
                 r = await c.get(f"{API}/world/map", headers=bearer(role=ClanRole.GUEST))
-                assert r.status_code == 502 and r.json()["error"]["code"] == "war_api_unavailable"
+                assert r.status_code == 200, r.text
+                body = r.json()
+                assert body["availability"] == "offline"
+                assert len(body["regions"]) == len(war_map.GRID)
+                assert all(not region["items"] and not region["labels"] for region in body["regions"])
+
+    run(main())
+
+
+def test_selected_hexes_keep_local_map_when_live_api_is_unavailable(db):
+    async def main() -> None:
+        war_api.reset_cache()
+        war_map.reset_snapshot()
+        with respx.mock(assert_all_called=False) as mock:
+            mock.get(f"{ROOT}/war").mock(return_value=httpx.Response(503))
+            async with client() as c:
+                r = await c.get(f"{API}/world/map/regions", params={"regions": "DeadLandsHex"}, headers=bearer(role=ClanRole.GUEST))
+                assert r.status_code == 200, r.text
+                body = r.json()
+                assert body["availability"] == "offline"
+                assert [region["key"] for region in body["regions"]] == ["DeadLandsHex"]
+                assert body["regions"][0]["slug"] == "deadlands"
+                assert body["regions"][0]["items"] == []
 
     run(main())
 

@@ -26,6 +26,18 @@ const labels: Record<Locale, Record<string, string>> = {
   uk: { title: "Chronum Light", intro: "Підключіть Chronum Light до свого клану.", detail: "Сканування відбувається на цьому комп’ютері. API отримує лише оброблені дані складів.", discord: "Увійти через Discord", checking: "Перевіряю вхід…", pick: "Виберіть клан", owned: "Ваші сервери", joins: "Клани, до яких можна долучитися", members: "Ваші клани", ready: "Можна повертатися до Chronum Light.", open: "Продовжити в Chronum Light", switch: "Увійти або змінити клан", noPermission: "Обліковий запис не може синхронізувати склади. Попросіть командира клану надати доступ.", expired: "Вхід завершився. Запустіть підключення ще раз у Chronum Light.", failed: "Не вдалося підключитися. Спробуйте ще раз.", name: "Клан", loading: "Завантажую сервери…" },
   zh: { title: "Chronum Light", intro: "将 Chronum Light 连接到你的战团。", detail: "扫描在本机进行。API 只会收到处理后的仓库数据。", discord: "使用 Discord 继续", checking: "正在检查登录…", pick: "选择战团", owned: "你的服务器", joins: "可加入的战团", members: "你的战团", ready: "可以返回 Chronum Light。", open: "返回 Chronum Light", switch: "登录或切换战团", noPermission: "此账号无权同步仓库。请联系战团指挥官授权。", expired: "登录已过期。请从 Chronum Light 重新开始连接。", failed: "连接失败，请重试。", name: "战团", loading: "正在加载服务器…" },
 };
+const factionCopy: Record<Locale, { choose: string; wardens: string; colonials: string }> = {
+  cs: { choose: "Vyberte frakci tohoto klanu", wardens: "Wardens", colonials: "Colonials" },
+  de: { choose: "Wähle die Fraktion dieses Clans", wardens: "Wardens", colonials: "Colonials" },
+  en: { choose: "Choose this clan's faction", wardens: "Wardens", colonials: "Colonials" },
+  es: { choose: "Elige la facción del clan", wardens: "Wardens", colonials: "Colonials" },
+  fr: { choose: "Choisissez la faction du clan", wardens: "Wardens", colonials: "Colonials" },
+  pl: { choose: "Wybierz frakcję klanu", wardens: "Wardens", colonials: "Colonials" },
+  pt: { choose: "Escolha a facção do clã", wardens: "Wardens", colonials: "Colonials" },
+  ru: { choose: "Выберите фракцию клана в текущей войне", wardens: "Вардены", colonials: "Колонисты" },
+  uk: { choose: "Виберіть фракцію клану в поточній війні", wardens: "Вардени", colonials: "Колоністи" },
+  zh: { choose: "选择战团本场战争的阵营", wardens: "Wardens", colonials: "Colonials" },
+};
 
 function browserLocale(): Locale {
   const code = navigator.language.toLowerCase().split(/[-_]/)[0];
@@ -109,9 +121,19 @@ export function DesktopLightAuth() {
     } finally { setBusy(false); }
   };
 
-  const group = (title: string, rows: { id: string; name: string; icon: string | null; choice: SetupChoice }[]) => rows.length ? (
+  const group = (title: string, rows: { id: string; name: string; icon: string | null; choice: SetupChoice; requiresFaction?: boolean }[]) => rows.length ? (
     <section className="light-auth-group" key={title}><h2>{title}</h2><div className="light-auth-list">{rows.map((row) => (
-      <button className="light-auth-server" key={row.id} disabled={busy} onClick={() => void continueWithChoice(row.choice)}>
+      row.requiresFaction ? <div className="light-auth-server" key={row.id}>
+        {row.icon ? <img src={row.icon} alt="" /> : <span className="light-auth-initial">{row.name.slice(0, 1).toUpperCase()}</span>}
+        <span className="min-w-0 flex-1"><span>{row.name}</span><small className="block text-fg-3">{factionCopy[locale].choose}</small>
+          <span className="mt-2 flex flex-wrap gap-2">
+            {"guildId" in row.choice ? <>
+              <button className="btn h-8 min-h-0 px-3 text-xs" disabled={busy} onClick={() => void continueWithChoice({ guildId: row.choice.guildId, faction: "wardens" })}>{factionCopy[locale].wardens}</button>
+              <button className="btn h-8 min-h-0 px-3 text-xs" disabled={busy} onClick={() => void continueWithChoice({ guildId: row.choice.guildId, faction: "colonials" })}>{factionCopy[locale].colonials}</button>
+            </> : null}
+          </span>
+        </span>
+      </div> : <button className="light-auth-server" key={row.id} disabled={busy} onClick={() => void continueWithChoice(row.choice)}>
         {row.icon ? <img src={row.icon} alt="" /> : <span className="light-auth-initial">{row.name.slice(0, 1).toUpperCase()}</span>}
         <span>{row.name}</span><Icon name="chevronRight" size={16} />
       </button>
@@ -132,7 +154,7 @@ export function DesktopLightAuth() {
       {phase === "login" && <a className="light-auth-primary" href={loginUrl}>{t.discord}</a>}
       {phase === "setup" && setup && <div className="light-auth-setup"><h2>{t.pick}</h2>
         {group(t.joins, setup.joins.map((row) => ({ id: row.clanId, name: row.name, icon: row.iconUrl, choice: { joinClanId: row.clanId } })))}
-        {group(t.owned, setup.guilds.map((row) => ({ id: row.id, name: row.name, icon: row.iconUrl, choice: { guildId: row.id } })))}
+        {group(t.owned, setup.guilds.map((row) => ({ id: row.id, name: row.name, icon: row.iconUrl, choice: { guildId: row.id }, requiresFaction: !row.clanId })))}
         {group(t.members, setup.memberships.map((row) => ({ id: row.clanId, name: row.clanName, icon: null, choice: { clanId: row.clanId } })))}
         {busy && <p className="light-auth-status" role="status">{t.checking}</p>}
       </div>}

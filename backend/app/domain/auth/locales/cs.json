@@ -36,6 +36,7 @@
     "guild_not_owned": "Tento Discord server nevlastníte.",
     "clan_not_member": "Nejste členem tohoto klanu.",
     "nothing_selected": "Vyberte server nebo klan.",
+    "faction_required": "Před vytvořením klanu vyberte frakci.",
     "clan_created": "Klan „{clan}“ je propojen s vaším Discord serverem. Jste velitel.",
     "signed_in": "Vítejte, {name}.",
     "joined": "Vstoupili jste do terminálu klanu „{clan}“.",

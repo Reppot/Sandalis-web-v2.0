@@ -20,6 +20,7 @@ from app.schemas.stockpile import (
     StockpileUpdate,
 )
 from app.services.base import ClanScopedService
+from app.services.faction_visibility import effective_faction, item_faction_values, visible_item_codes
 
 DOMAIN = "stockpiles"
 
@@ -53,12 +54,15 @@ class StockpileService(ClanScopedService):
                     StockpileItem.stockpile_id,
                     func.count().label("items_count"),
                     func.coalesce(func.sum(StockpileItem.quantity), 0).label("total"),
-                ),
+                ).select_from(StockpileItem).join(CatalogItem, CatalogItem.code == StockpileItem.item_code),
                 StockpileItem,
             )
             .where(StockpileItem.stockpile_id.in_(stockpile_ids))
             .group_by(StockpileItem.stockpile_id)
         )
+        faction = await effective_faction(self.session, self.clan_id)
+        if faction:
+            stmt = stmt.where(CatalogItem.faction.in_((*item_faction_values(faction), "neutral")))
         return {
             row.stockpile_id: (row.items_count, int(row.total))
             for row in (await self.session.execute(stmt)).all()
@@ -67,14 +71,7 @@ class StockpileService(ClanScopedService):
     async def create_stockpile(self, payload: StockpileCreate) -> tuple[Stockpile, str]:
         stockpile = Stockpile(**payload.model_dump())
         self.session.add(stockpile)
-        try:
-            await self.session.commit()
-        except IntegrityError as exc:  # uq (clan_id, name)
-            await self.session.rollback()
-            raise ConflictError(
-                message_key="stockpile.name_taken", domain=DOMAIN,
-                params={"name": payload.name},
-            ) from exc
+        await self.session.commit()
         await self.session.refresh(stockpile)
         return stockpile, self.t.t("stockpile.created", domain=DOMAIN, name=stockpile.name)
 
@@ -95,7 +92,12 @@ class StockpileService(ClanScopedService):
                 .order_by(StockpileItem.item_code)
             )
         ).scalars().all()
-        return stockpile, items
+        return stockpile, await self.visible_items(items)
+
+    async def visible_items(self, items: Sequence[StockpileItem]) -> list[StockpileItem]:
+        """Hide contents from the opposing faction while retaining the source scan in storage."""
+        visible = await visible_item_codes(self.session, self.clan_id, {item.item_code for item in items})
+        return [item for item in items if item.item_code in visible]
 
     async def update_stockpile(
         self, stockpile_id: uuid.UUID, payload: StockpileUpdate
@@ -106,14 +108,7 @@ class StockpileService(ClanScopedService):
         )
         for field, value in payload.model_dump(exclude_unset=True).items():
             setattr(stockpile, field, value)
-        try:
-            await self.session.commit()
-        except IntegrityError as exc:
-            await self.session.rollback()
-            raise ConflictError(
-                message_key="stockpile.name_taken", domain=DOMAIN,
-                params={"name": payload.name or stockpile.name},
-            ) from exc
+        await self.session.commit()
         await self.session.refresh(stockpile)
         return stockpile, self.t.t("stockpile.updated", domain=DOMAIN, name=stockpile.name)
 
@@ -135,6 +130,11 @@ class StockpileService(ClanScopedService):
             )
         ).scalar_one_or_none()
         if exists is None:
+            raise NotFoundError(
+                message_key="item.unknown_code", domain="catalog",
+                params={"code": item_code},
+            )
+        if item_code not in await visible_item_codes(self.session, self.clan_id, {item_code}):
             raise NotFoundError(
                 message_key="item.unknown_code", domain="catalog",
                 params={"code": item_code},
@@ -186,6 +186,7 @@ class StockpileService(ClanScopedService):
         self, stockpile_id: uuid.UUID, item_code: str, payload: StockpileItemPatch
     ) -> tuple[StockpileItem, str]:
         await self.get_stockpile(stockpile_id)
+        await self._assert_catalog_item(item_code)
         row = await self._get_item_row(stockpile_id, item_code, for_update=True)
         row.quantity = payload.quantity
         await self.session.commit()
@@ -196,6 +197,7 @@ class StockpileService(ClanScopedService):
 
     async def delete_item(self, stockpile_id: uuid.UUID, item_code: str) -> None:
         await self.get_stockpile(stockpile_id)
+        await self._assert_catalog_item(item_code)
         row = await self._get_item_row(stockpile_id, item_code)
         await self.session.delete(row)
         await self.session.commit()
@@ -217,15 +219,13 @@ class StockpileService(ClanScopedService):
             slot[i] = min(slot[i] + entry.quantity, 1_000_000)
 
         if merged:
-            known = set(
-                (
-                    await self.session.execute(
-                        select(CatalogItem.code).where(
-                            CatalogItem.code.in_(merged), CatalogItem.is_active.is_(True)
-                        )
-                    )
-                ).scalars()
+            stmt = select(CatalogItem.code).where(
+                CatalogItem.code.in_(merged), CatalogItem.is_active.is_(True)
             )
+            faction = await effective_faction(self.session, self.clan_id)
+            if faction:
+                stmt = stmt.where(CatalogItem.faction.in_((*item_faction_values(faction), "neutral")))
+            known = set((await self.session.execute(stmt)).scalars())
             unknown = sorted(set(merged) - known)
             if unknown:
                 raise NotFoundError(
@@ -347,12 +347,15 @@ class StockpileService(ClanScopedService):
             await self.session.commit()
         except IntegrityError as exc:
             await self.session.rollback()
-            raise ConflictError(message_key="stockpile.scan_name_conflict", domain=DOMAIN) from exc
+            raise ConflictError(message_key="stockpile.scan_identity_conflict", domain=DOMAIN) from exc
         return created, updated, item_rows
 
     async def catalog_brief(self, codes: Iterable[str]) -> dict[str, tuple[str, str, str | None]]:
         """code -> (русское название, английское название, иконка) для витрины позиций."""
         wanted = set(codes)
+        if not wanted:
+            return {}
+        wanted = await visible_item_codes(self.session, self.clan_id, wanted)
         if not wanted:
             return {}
         rows = await self.session.execute(

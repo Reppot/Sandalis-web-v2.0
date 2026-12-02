@@ -12,6 +12,7 @@
     "war_api_unavailable": "Foxhole War API 暂不可用——请稍后再试。",
     "pyramid_unknown_items": "金字塔中有未知物品：{codes}",
     "pyramid_no_vehicles": "载具和建筑不能加入金字塔：{codes}",
+    "pyramid_faction_mismatch": "此配置必须与战队选择的阵营一致（{faction}）。",
     "pyramid_too_many": "军团已有 {n} 个自定义配置——请删除一个后再保存新的。",
     "pyramid_name_taken": "已存在名为“{name}”的配置——请换一个名称。",
     "pyramid_config_not_found": "未找到该配置——可能已被删除。",

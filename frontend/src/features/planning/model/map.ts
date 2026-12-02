@@ -31,7 +31,8 @@ export interface MapRegion {
 export interface WorldMap {
   war_number: number | null;
   /** resistance — между войнами: War API отдаёт другую карту, построек не показываем. */
-  phase: "conquest" | "resistance";
+  phase: "conquest" | "resistance" | "unknown";
+  availability: "live" | "stale" | "offline";
   winner: "colonials" | "wardens" | null;
   updated_at: string;
   next_update_at: string;

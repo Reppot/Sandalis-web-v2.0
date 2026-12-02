@@ -7,6 +7,7 @@
     "name_taken": "A stockpile named \"{name}\" already exists.",
     "scan_duplicate": "The scan contains a duplicate stockpile record.",
     "scan_name_conflict": "That in-game stockpile name is already used by another clan stockpile. Rename the conflicting record and retry.",
+    "scan_identity_conflict": "The game already has a stockpile with this type, hex and coordinates.",
     "synced": "Stockpile \"{name}\" synced: {count} items."
   },
   "scan": {

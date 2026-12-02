@@ -174,6 +174,7 @@ class DiscordSetupSelect(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     guild_id: Annotated[str | None, Field(default=None, max_length=32)]
+    faction: Literal["wardens", "colonials"] | None = None
     clan_id: Annotated[str | None, Field(default=None, max_length=64)]
     join_clan_id: Annotated[str | None, Field(default=None, max_length=64)]
 

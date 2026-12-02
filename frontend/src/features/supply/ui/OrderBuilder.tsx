@@ -323,7 +323,7 @@ export const OrderBuilder: React.FC<OrderBuilderProps> = ({ canWrite, isFullWidt
         open={sendOpen}
         lines={order.map(({ name, item_code, quantity, unit: u, icon_url }) => ({ name, item_code, quantity, unit: u, icon_url }))}
         defaultKind="stockpile"
-        meta={{ region: pinned?.region ?? null, stockpile: pinned?.name ?? null }}
+        meta={{ region: pinned?.region ?? null, stockpile: pinned?.name ?? null, stockpile_id: pinned?.id ?? null }}
         onClose={() => setSendOpen(false)}
         onSent={() => {
           setSendOpen(false);

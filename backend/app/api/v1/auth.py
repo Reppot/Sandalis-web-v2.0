@@ -485,7 +485,15 @@ async def discord_setup_select(
         guild = next((g for g in body["guilds"] if g.get("id") == payload.guild_id), None)
         if guild is None:
             raise PermissionDeniedError(message_key="setup.guild_not_owned", domain="auth", params={})
-        membership, clan_name = await service.claim_guild(user_id=user_id, display_name=name, guild=guild)
+        try:
+            membership, clan_name = await service.claim_guild(
+                user_id=user_id, display_name=name, guild=guild, faction=payload.faction
+            )
+        except ValueError:
+            raise AppError(
+                message_key="setup.faction_required", domain="auth", code="validation_error",
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, params={},
+            ) from None
         message = translator.t("setup.clan_created", domain="auth", clan=clan_name)
     elif payload.join_clan_id:
         join = next((j for j in body.get("joins") or [] if j.get("clan_id") == payload.join_clan_id), None)

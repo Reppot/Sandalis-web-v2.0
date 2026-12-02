@@ -12,6 +12,7 @@
     "war_api_unavailable": "A Foxhole War API está indisponível — tente de novo mais tarde.",
     "pyramid_unknown_items": "Itens desconhecidos na pirâmide: {codes}",
     "pyramid_no_vehicles": "Veículos e estruturas não podem entrar na pirâmide: {codes}",
+    "pyramid_faction_mismatch": "A configuração deve corresponder à facção escolhida pelo clã ({faction}).",
     "pyramid_too_many": "O clã já tem {n} configurações personalizadas — exclua uma para salvar outra.",
     "pyramid_name_taken": "Já existe a configuração “{name}” — escolha outro nome.",
     "pyramid_config_not_found": "Configuração não encontrada — talvez já tenha sido excluída.",

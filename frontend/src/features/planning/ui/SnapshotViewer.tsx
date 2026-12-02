@@ -37,7 +37,7 @@ export const SnapshotViewer: React.FC<{
   const data = React.useMemo<WorldMap | null>(
     () =>
       snapshot
-        ? { war_number: snapshot.war, phase: snapshot.phase, winner: null, updated_at: snapshot.created, next_update_at: snapshot.created, regions: snapshot.regions, source: "" }
+        ? { war_number: snapshot.war, phase: snapshot.phase, availability: "live", winner: null, updated_at: snapshot.created, next_update_at: snapshot.created, regions: snapshot.regions, source: "" }
         : null,
     [snapshot],
   );

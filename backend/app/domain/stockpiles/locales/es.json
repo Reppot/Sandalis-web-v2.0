@@ -7,6 +7,7 @@
     "name_taken": "Ya existe un almacén llamado «{name}».",
     "scan_duplicate": "El escaneo contiene un registro duplicado de almacén.",
     "scan_name_conflict": "Otro almacén del clan ya usa ese nombre del juego. Cambia el nombre del registro o resuelve el conflicto.",
+    "scan_identity_conflict": "Ya se añadió un almacén del juego con este tipo, hexágono y coordenadas.",
     "synced": "Almacén «{name}» sincronizado: {count} líneas."
   },
   "scan": {

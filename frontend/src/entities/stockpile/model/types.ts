@@ -20,6 +20,10 @@ export interface Stockpile {
   /** Описание для клана: город, тип постройки и пароль склада. */
   town: string | null;
   kind: StockpileKind | null;
+  gameType: string | null;
+  faction: string | null;
+  gameX: number | null;
+  gameY: number | null;
   accessCode: string | null;
   itemsCount: number;
   totalQuantity: number;
@@ -44,6 +48,10 @@ export interface StockpileReadDto {
   region: string;
   town?: string | null;
   kind?: StockpileKind | null;
+  game_type?: string | null;
+  faction?: string | null;
+  game_x?: number | null;
+  game_y?: number | null;
   access_code?: string | null;
   items_count?: number;
   total_quantity?: number;
@@ -64,6 +72,10 @@ export function toStockpile(dto: StockpileReadDto): Stockpile {
     region: dto.region,
     town: dto.town ?? null,
     kind: dto.kind ?? null,
+    gameType: dto.game_type ?? null,
+    faction: dto.faction ?? null,
+    gameX: dto.game_x ?? null,
+    gameY: dto.game_y ?? null,
     accessCode: dto.access_code ?? null,
     itemsCount: dto.items_count ?? items.length,
     totalQuantity: dto.total_quantity ?? items.reduce((sum, item) => sum + item.quantity, 0),

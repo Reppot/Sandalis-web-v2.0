@@ -242,7 +242,7 @@ export default function TerminalPage() {
       case "feedback":
         return <FeedbackWorkspace displayName={session.displayName} />;
       case "mail":
-        return <MailWorkspace onOpenOperations={() => openClan("operations")} onOpenFeedback={() => select("feedback")} onOpenOrders={() => openClan("reports")} onOpenStockpiles={() => openClan("stockpiles")} onOpenStats={() => openClan("stats")} />;
+        return <MailWorkspace onOpenOperations={() => openClan("operations")} onOpenFeedback={() => select("feedback")} onOpenOrders={() => openClan("reports")} onOpenStockpiles={() => openClan("stockpiles")} onOpenStats={() => openClan("stats")} onOpenManagement={() => openClan("management")} />;
       case "cabinet":
         return <CabinetWorkspace />;
     }

@@ -606,15 +606,22 @@ def test_owner_picks_guild_and_becomes_clan_owner(db, monkeypatch):
                 )
                 assert bad.status_code == 403
 
+                missing_faction = await c.post(
+                    f"{API}/auth/discord/setup", json={"guild_id": "900000000000000001"}
+                )
+                assert missing_faction.status_code == 422
+
                 ok = await c.post(
                     f"{API}/auth/discord/setup",
-                    json={"guild_id": "900000000000000001"},
+                    json={"guild_id": "900000000000000001", "faction": "wardens"},
                     headers={"Accept-Language": "ru"},
                 )
                 assert ok.status_code == 200, ok.text
                 assert ok.json()["me"]["role"] == "owner"
                 assert ok.json()["me"]["clan_id"] == "900000000000000001"
                 assert "SINDARIS HQ" in ok.json()["message"]
+                async with AsyncSessionLocal() as session:
+                    assert (await session.get(Clan, "900000000000000001")).faction == "wardens"
 
                 me = await c.get(f"{API}/auth/me")
                 assert me.status_code == 200
@@ -674,7 +681,7 @@ def test_owner_guild_never_takes_over_another_clan(db, monkeypatch):
         with discord_mock(guilds=GUILDS[:1]):
             async with client() as c:
                 await c.get(f"{API}/auth/discord/callback", params={"code": "abc", "state": make_state()})
-                ok = await c.post(f"{API}/auth/discord/setup", json={"guild_id": "900000000000000001"})
+                ok = await c.post(f"{API}/auth/discord/setup", json={"guild_id": "900000000000000001", "faction": "colonials"})
                 assert ok.status_code == 200, ok.text
                 assert ok.json()["me"]["clan_id"] == "900000000000000001"   # новый клан сервера
         async with AsyncSessionLocal() as s:

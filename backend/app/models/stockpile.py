@@ -12,7 +12,6 @@ from app.models.base import Base, ClanScopedMixin, TimestampMixin, UUIDPkMixin
 class Stockpile(Base, UUIDPkMixin, ClanScopedMixin, TimestampMixin):
     __tablename__ = "stockpiles"
     __table_args__ = (
-        UniqueConstraint("clan_id", "name", name="uq_stockpiles_clan_id_name"),
         UniqueConstraint("clan_id", "game_key", name="uq_stockpiles_clan_game_key"),
     )
 

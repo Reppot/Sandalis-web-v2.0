@@ -18,6 +18,7 @@ class ReportMeta(BaseModel):
     region: Annotated[str | None, Field(default=None, max_length=64)]
     type: Annotated[str | None, Field(default=None, max_length=64)]
     stockpile: Annotated[str | None, Field(default=None, max_length=80)]
+    stockpile_id: uuid.UUID | None = None
 
 
 class ReportLineIn(BaseModel):
