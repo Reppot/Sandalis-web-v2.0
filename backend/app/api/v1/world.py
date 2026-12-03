@@ -73,6 +73,13 @@ async def read_map_regions(regions: list[str] = Query(default=[], max_length=60)
 )
 async def read_frontline() -> FrontlineRead:
     try:
-        return FrontlineRead(points=await world_frontline())
+        snapshot = await world_map()
+        return FrontlineRead(
+            points=await world_frontline(snapshot),
+            war_number=snapshot["war_number"],
+            availability=snapshot["availability"],
+            updated_at=snapshot["updated_at"] if snapshot["availability"] != "offline" else None,
+            next_update_at=snapshot["next_update_at"],
+        )
     except (httpx.HTTPError, ValueError) as exc:
         raise AppError(message_key="errors.war_api_unavailable", code="war_api_unavailable", status_code=502, params={}) from exc

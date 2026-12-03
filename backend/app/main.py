@@ -119,6 +119,8 @@ async def locale_middleware(request: Request, call_next) -> Response:
         # API и /assets отдаются через прокси Next без его заголовков — базовые ставим здесь
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        if settings.ENV == "prod":
+            response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
         if request.url.path.startswith(f"{settings.API_V1_PREFIX}/") and not request.url.path.startswith(
             f"{settings.API_V1_PREFIX}/assets/"
         ):

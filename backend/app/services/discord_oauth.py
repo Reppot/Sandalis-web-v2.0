@@ -1,10 +1,7 @@
 """Discord OAuth2 (authorization code + scope=identify guilds).
 
-Stateless-подход v2.0: state не хранится в таблице сессий, а подписывается
-HMAC-SHA256 на JWT_SECRET и несёт собственный `exp` (DISCORD_OAUTH_STATE_TTL_SEC).
-Поэтому callback можно отвечать 302 без обращения к БД, а «поддельный»,
-перепутанный между кланами или просроченный state отбрасывается до любых
-сетевых вызовов к Discord.
+State подписывается HMAC-SHA256 и имеет собственный срок действия. Callback
+также связывает его с браузером и однократно отмечает в базе до вызова Discord.
 
 Все ошибки — AppError с message_key из домена `auth` (никакого хардкода текста).
 """
@@ -61,6 +58,7 @@ class OAuthState:
     clan_id: str | None = None
     return_to: str | None = None
     nonce: str = ""
+    expires_at: int = 0
     invite: str | None = None
     select_server: bool = False
 
@@ -115,7 +113,7 @@ def seal(body: dict[str, Any], ttl_sec: int) -> str:
 
 def unseal(value: str | None) -> dict[str, Any] | None:
     """None при любой проблеме: подпись, формат, срок."""
-    if not value or STATE_SEP not in value:
+    if not value or not value.isascii() or STATE_SEP not in value:
         return None
     raw, _, signature = value.rpartition(STATE_SEP)
     if not raw or not hmac.compare_digest(_sign(raw), signature):
@@ -135,7 +133,7 @@ def verify_state(state: str | None) -> OAuthState:
     invalid = UnauthorizedError(
         message_key="discord.state_invalid", domain=DOMAIN, code="state_invalid"
     )
-    if not state or STATE_SEP not in state:
+    if not state or not state.isascii() or STATE_SEP not in state:
         raise invalid
 
     raw, _, signature = state.rpartition(STATE_SEP)
@@ -159,6 +157,7 @@ def verify_state(state: str | None) -> OAuthState:
         clan_id=clan_id if isinstance(clan_id, str) and clan_id else None,
         return_to=return_to if isinstance(return_to, str) and return_to else None,
         nonce=nonce,
+        expires_at=exp,
         invite=invite if isinstance(invite, str) and invite else None,
         select_server=select_server,
     )

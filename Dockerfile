@@ -5,7 +5,7 @@
 # (frontend/next.config.ts), поэтому кука сессии first-party и CORS не нужен.
 
 # ---------- 1. сборка фронтенда (Next standalone) ----------------------------------
-FROM node:20-bookworm-slim AS web
+FROM node:24-bookworm-slim AS web
 WORKDIR /web
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY frontend/package.json frontend/package-lock.json ./
@@ -27,6 +27,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     NEXT_TELEMETRY_DISABLED=1 \
+    ENV=prod \
     NODE_ENV=production
 # одиночный бинарь node из той же Debian bookworm — glibc совпадает
 COPY --from=web /usr/local/bin/node /usr/local/bin/node

@@ -30,6 +30,7 @@ from app.core.permissions import ALL_PERMISSIONS, ClanRole, Scopes, has_scope, s
 from app.core.security import Principal, decode_access_token, hash_access_token, is_site_admin, issue_access_token
 from app.core.tenancy import bypass_clan_filter
 from app.models.desktop_handoff import DesktopAuthHandoff
+from app.models.discord_oauth_state import ConsumedDiscordOAuthState
 from app.models.rbac import Clan, ClanMembership, User
 from app.models.revoked_session import RevokedSession
 from app.models.setup import DiscordSetup
@@ -53,6 +54,7 @@ from app.schemas.auth import (
 from app.schemas.common import Page
 from app.services.auth import GUEST_CLAN_SENTINEL, AuthService
 from app.services.discord_oauth import (
+    OAuthState,
     avatar_url,
     build_authorize_url,
     error_redirect_url,
@@ -114,9 +116,13 @@ SETUP_COOKIE = "sindaris_discord_setup"
 OAUTH_STATE_COOKIE = "sindaris_discord_oauth_state"
 
 
+def _oauth_state_cookie_name(nonce: str) -> str:
+    return f"{OAUTH_STATE_COOKIE}_{nonce}"
+
+
 def _set_oauth_state_cookie(response: Response, nonce: str) -> None:
     response.set_cookie(
-        key=OAUTH_STATE_COOKIE,
+        key=_oauth_state_cookie_name(nonce),
         value=nonce,
         max_age=settings.DISCORD_OAUTH_STATE_TTL_SEC,
         path=f"{settings.API_V1_PREFIX}/auth/discord/callback",
@@ -126,14 +132,60 @@ def _set_oauth_state_cookie(response: Response, nonce: str) -> None:
     )
 
 
-def _clear_oauth_state_cookie(response: Response) -> None:
+def _clear_oauth_state_cookie(response: Response, cookie_name: str | None) -> None:
+    if not cookie_name:
+        return
     response.delete_cookie(
-        key=OAUTH_STATE_COOKIE,
+        key=cookie_name,
         path=f"{settings.API_V1_PREFIX}/auth/discord/callback",
         secure=settings.COOKIE_SECURE,
         httponly=True,
         samesite="lax",
     )
+
+
+async def _consume_oauth_state(
+    session: AsyncSession, request: Request, raw_state: str | None,
+) -> tuple[OAuthState, str]:
+    oauth_state = verify_state(raw_state)
+    cookie_name = _oauth_state_cookie_name(oauth_state.nonce)
+    cookie_value = request.cookies.get(cookie_name)
+    if cookie_value is None:
+        # States issued before deployment used a single cookie. Accept it only
+        # while its original signed state remains valid.
+        cookie_name = OAUTH_STATE_COOKIE
+        cookie_value = request.cookies.get(cookie_name)
+    invalid = UnauthorizedError(
+        message_key="discord.state_invalid", domain="auth", code="state_invalid"
+    )
+    if not cookie_value or not secrets.compare_digest(
+        oauth_state.nonce.encode("utf-8"), cookie_value.encode("utf-8")
+    ):
+        raise invalid
+
+    # verify_state accepts exp through the entire final second. Keep the
+    # marker until that second has elapsed so cleanup cannot permit a replay.
+    expires_at = datetime.fromtimestamp(oauth_state.expires_at + 1, UTC)
+    now = datetime.now(UTC)
+    if expires_at <= now:
+        raise invalid
+    await session.execute(
+        delete(ConsumedDiscordOAuthState).where(ConsumedDiscordOAuthState.expires_at <= now)
+    )
+    nonce_hash = hashlib.sha256(oauth_state.nonce.encode("utf-8")).hexdigest()
+    inserted = await session.execute(
+        insert(ConsumedDiscordOAuthState)
+        .values(nonce_hash=nonce_hash, expires_at=expires_at)
+        .on_conflict_do_nothing()
+        .returning(ConsumedDiscordOAuthState.nonce_hash)
+    )
+    if inserted.scalar_one_or_none() is None:
+        raise invalid
+
+    # Commit before the external exchange: even failed exchanges cannot reuse
+    # this state, and other workers observe the reservation immediately.
+    await session.commit()
+    return oauth_state, cookie_name
 
 
 def _set_setup_cookie(response: Response, value: str) -> None:
@@ -304,7 +356,7 @@ async def revoke_clan_token(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-# ---------------- Discord OAuth (stateless JWT) ------------------------------- #
+# ---------------- Discord OAuth --------------------------------------------- #
 @router.get(
     "/discord/login",
     summary="Начать Discord OAuth2: 302 на Discord c подписанным state",
@@ -353,17 +405,22 @@ async def discord_callback(
     translator: AuthTranslator,
     code: Annotated[str | None, Query(max_length=512)] = None,
     state: Annotated[str | None, Query(max_length=4096)] = None,
-    oauth_state_cookie: Annotated[str | None, Cookie(alias=OAUTH_STATE_COOKIE)] = None,
     response_mode: Annotated[str | None, Query(alias="response", max_length=16)] = None,
     discord_error: Annotated[str | None, Query(alias="error", max_length=128)] = None,
 ) -> Response:
     await enforce_rate_limit(request, scope="auth.discord-callback", limit=20, window_seconds=600)
     json_mode = response_mode == "json"
+    state_cookie_name: str | None = None
 
     try:
         # Discord редиректит с ?error=... при отказе пользователя — это тот же
         # «обмен не состоялся», а не 500.
         if discord_error or not code:
+            try:
+                _, state_cookie_name = await _consume_oauth_state(service.session, request, state)
+            except UnauthorizedError:
+                # Missing or unbound state cannot cancel another tab's login.
+                pass
             raise AppError(
                 message_key="discord.exchange_failed",
                 domain="auth",
@@ -372,11 +429,7 @@ async def discord_callback(
                 params={},
             )
 
-        oauth_state = verify_state(state)
-        if not oauth_state_cookie or not secrets.compare_digest(oauth_state.nonce, oauth_state_cookie):
-            raise UnauthorizedError(
-                message_key="discord.state_invalid", domain="auth", code="state_invalid"
-            )
+        oauth_state, state_cookie_name = await _consume_oauth_state(service.session, request, state)
         token = await exchange_code(code)
         profile = await fetch_profile(token.access_token)
         await service.upsert_discord_user(
@@ -422,7 +475,7 @@ async def discord_callback(
                     _discord_setup_redirect(oauth_state.return_to), status_code=status.HTTP_302_FOUND
                 )
             _set_setup_cookie(body, setup)
-            _clear_oauth_state_cookie(body)
+            _clear_oauth_state_cookie(body, state_cookie_name)
             return body
         membership = await service.resolve_discord_membership(
             user_id=profile.id,
@@ -439,20 +492,20 @@ async def discord_callback(
         if json_mode:
             raise                      # стандартный JSON-envelope проекта
         redirect = RedirectResponse(error_redirect_url(exc.code), status_code=status.HTTP_302_FOUND)
-        _clear_oauth_state_cookie(redirect)
+        _clear_oauth_state_cookie(redirect, state_cookie_name)
         return redirect
 
     if json_mode:
         body = JSONResponse(token_response.model_dump(mode="json"), status_code=status.HTTP_200_OK)
         _set_session_cookie(body, token_response.access_token)
-        _clear_oauth_state_cookie(body)
+        _clear_oauth_state_cookie(body, state_cookie_name)
         return body
 
     redirect = RedirectResponse(
         safe_return_to(oauth_state.return_to), status_code=status.HTTP_302_FOUND
     )
     _set_session_cookie(redirect, token_response.access_token)
-    _clear_oauth_state_cookie(redirect)
+    _clear_oauth_state_cookie(redirect, state_cookie_name)
     return redirect
 
 

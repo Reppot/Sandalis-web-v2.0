@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { FILTER_ICON, MAP_KINDS, planningApi, regionsIn, type MapKind, type MapRegion, type WorldMap } from "@/features/planning/model/map";
+import { keepStaleOverviewItems, selectedKeysForRegions } from "@/features/planning/model/regionSelection";
 import { DEFAULTS, STRUCTURES_URL, loadDefaults, loadPlan, loadSnapshots, newId, parsePlanFile, saveDefaults, savePlan, saveSnapshots, type Defaults, type Rect, type Shape, type Snapshot, type StructureCatalog, type StructureDef, type Tool } from "@/features/planning/model/plan";
 import { DEFAULT_SHORTCUTS, PlanHistory, actionForShortcut, isTextEntryTarget, parseShortcutMap, rememberShapeDefaults, type ShortcutAction, type ShortcutMap } from "@/features/planning/model/toolInteractions";
 import { SnapshotViewer } from "@/features/planning/ui/SnapshotViewer";
@@ -41,13 +42,18 @@ export const PlanningWorkspace: React.FC = () => {
   const { session, can } = useSession();
   const storageScope = session?.subjectType === "user" ? `user:${session.userId}:${session.clanId}` : "guest";
   const [data, setData] = React.useState<WorldMap | null>(null);
+  const [mapRefresh, setMapRefresh] = React.useState(0);
+  const [mapRetryAfter, setMapRetryAfter] = React.useState(0);
   const [error, setError] = React.useState<string | null>(null);
   const [hidden, setHidden] = React.useState<Set<MapKind>>(new Set());
-  const [regionSelection, setRegionSelection] = React.useState<Set<string>>(() => new Set());
+  const [selectedSlugs, setSelectedSlugs] = React.useState<Set<string>>(() => new Set());
+  const selectionSignature = selectedKeysForRegions(data?.regions ?? [], selectedSlugs).join("|");
+  const regionSelection = React.useMemo(() => new Set(selectionSignature ? selectionSignature.split("|") : []), [selectionSignature]);
   const [focusRegion, setFocusRegion] = React.useState<{ key: string; request: number } | null>(null);
   const [detailsLoading, setDetailsLoading] = React.useState(false);
   const [showFrontline, setShowFrontline] = React.useState(false);
   const [frontlinePoints, setFrontlinePoints] = React.useState<Awaited<ReturnType<typeof planningApi.frontline>>["points"] | null>(null);
+  const [frontlineInfo, setFrontlineInfo] = React.useState<Awaited<ReturnType<typeof planningApi.frontline>> | null>(null);
   const [frontlineLoading, setFrontlineLoading] = React.useState(false);
   const [selectingRegions, setSelectingRegions] = React.useState(false);
   const [side, setSide] = React.useState(false);
@@ -106,11 +112,48 @@ export const PlanningWorkspace: React.FC = () => {
   React.useEffect(() => {
     planningApi.overview().then(setData).catch((err) => setError(errorText(err, t("planning.loadFailed"))));
   }, [t]);
-  const toggleRegion = (key: string) => setRegionSelection((prev) => {
-    const next = new Set(prev);
-    next.has(key) ? next.delete(key) : next.add(key);
-    return next;
-  });
+  React.useEffect(() => {
+    setShowFrontline(false);
+    setFrontlinePoints(null);
+    setFrontlineInfo(null);
+  }, [data?.war_number, data?.phase]);
+  React.useEffect(() => {
+    if (!data) return;
+    const refreshFrontline = showFrontline && frontlineInfo !== null && data.phase === "conquest";
+    let cancelled = false;
+    const retryTimes = [
+      Date.parse(data.next_update_at),
+      ...(refreshFrontline && frontlineInfo?.next_update_at ? [Date.parse(frontlineInfo.next_update_at)] : []),
+    ].filter(Number.isFinite);
+    const retryAt = retryTimes.length ? Math.min(...retryTimes) : Date.now() + 600_000;
+    const delay = Math.max(60_000, Math.min(3_600_000, retryAt - Date.now()), mapRetryAfter - Date.now());
+    const timer = window.setTimeout(() => {
+      Promise.all([planningApi.overview(), refreshFrontline ? planningApi.frontline() : Promise.resolve(null)]).then(([overview, frontline]) => {
+        if (!cancelled) {
+          setData((current) => keepStaleOverviewItems(current, overview));
+          if (frontline) {
+            setFrontlineInfo(frontline);
+            setFrontlinePoints(frontline.points);
+          }
+          setMapRetryAfter(0);
+        }
+      }).catch(() => {
+        if (!cancelled) setMapRetryAfter(Date.now() + 600_000);
+      }).finally(() => {
+        if (!cancelled) setMapRefresh((value) => value + 1);
+      });
+    }, delay);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [data?.availability, data?.next_update_at, data?.phase, frontlineInfo, showFrontline, mapRefresh, mapRetryAfter]);
+  const toggleRegion = (key: string) => {
+    const region = data?.regions.find((item) => item.key === key);
+    if (!region) return;
+    setSelectedSlugs((prev) => {
+      const next = new Set(prev);
+      next.has(region.slug) ? next.delete(region.slug) : next.add(region.slug);
+      return next;
+    });
+  };
   const navigateToRegion = (region: MapRegion) => {
     if (regionSelection.size > 0 && !regionSelection.has(region.key)) setSelectingRegions(true);
     setFocusRegion((prev) => ({ key: region.key, request: (prev?.request ?? 0) + 1 }));
@@ -125,6 +168,7 @@ export const PlanningWorkspace: React.FC = () => {
     setFrontlineLoading(true);
     try {
       const result = await planningApi.frontline();
+      setFrontlineInfo(result);
       setFrontlinePoints(result.points);
     } catch (err) {
       setShowFrontline(false);
@@ -165,7 +209,7 @@ export const PlanningWorkspace: React.FC = () => {
       });
     }, 180);
     return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [data?.war_number, regionSelection, selectedKeys, t, notify]);
+  }, [data?.war_number, data?.availability, mapRefresh, regionSelection, selectedKeys, t, notify]);
   // каталог построек нужен и панели, и подписям на карте
   React.useEffect(() => {
     fetch(assetUrl(STRUCTURES_URL) ?? STRUCTURES_URL).then((r) => (r.ok ? r.json() : null)).then(setCatalog).catch(() => setCatalog(null));
@@ -297,7 +341,7 @@ export const PlanningWorkspace: React.FC = () => {
           war: data.war_number,
           phase: data.phase,
           regions: regionsIn(data.regions, rect),
-          frontline: showFrontline ? frontlinePoints ?? [] : [],
+          frontline: showFrontline && data.phase === "conquest" && frontlineInfo?.war_number === data.war_number ? frontlinePoints ?? [] : [],
           shapes: structuredClone(plan),
         };
         changeSnapshots((prev) => [snap, ...prev]);
@@ -391,6 +435,13 @@ export const PlanningWorkspace: React.FC = () => {
   }, [data]);
   const resistance = data?.phase === "resistance";
   const mapOffline = data?.availability === "offline";
+  const frontlineVisible = Boolean(data && data.phase === "conquest" && showFrontline && frontlineInfo?.war_number === data.war_number);
+  const mapStale = data?.availability === "stale" || Boolean(
+    data && data.phase === "conquest" && showFrontline && frontlineInfo &&
+    (frontlineInfo.war_number !== data.war_number || frontlineInfo.availability !== "live")
+  );
+  const updatedAt = data && frontlineVisible && frontlineInfo?.updated_at && Date.parse(frontlineInfo.updated_at) < Date.parse(data.updated_at)
+    ? frontlineInfo.updated_at : data?.updated_at;
   const selectedShape = locked ? null : plan.find((s) => s.id === selected) ?? null;
 
   // карта занимает всё место до низа окна (на телефоне — до нижней панели навигации)
@@ -427,12 +478,12 @@ export const PlanningWorkspace: React.FC = () => {
         </div>
       ) : null}
 
-      {data && (data.availability === "offline" || data.availability === "stale") ? (
-        <div className={cn("planning-alert", data.availability === "offline" && "is-offline")} role={data.availability === "offline" ? "alert" : "status"}>
-          <Icon name={data.availability === "offline" ? "warning" : "refresh"} size={18} />
+      {data && (mapOffline || mapStale) ? (
+        <div className={cn("planning-alert", mapOffline && "is-offline")} role={mapOffline ? "alert" : "status"}>
+          <Icon name={mapOffline ? "warning" : "refresh"} size={18} />
           <div className="min-w-0">
-            <div className="font-semibold text-fg">{t(data.availability === "offline" ? "planning.mapOfflineTitle" : "planning.mapStaleTitle")}</div>
-            <div className="mt-0.5 text-sm text-fg-2">{t(data.availability === "offline" ? "planning.mapOfflineText" : "planning.mapStaleText")}</div>
+            <div className="font-semibold text-fg">{t(mapOffline ? "planning.mapOfflineTitle" : "planning.mapStaleTitle")}</div>
+            <div className="mt-0.5 text-sm text-fg-2">{t(mapOffline ? "planning.mapOfflineText" : "planning.mapStaleText")}</div>
           </div>
         </div>
       ) : null}
@@ -446,8 +497,8 @@ export const PlanningWorkspace: React.FC = () => {
           {selectingRegions ? (
             <>
               <span>{t("planning.regionsHint")}</span>
-              <button type="button" onClick={() => setRegionSelection(new Set(data.regions.map((r) => r.key)))}>{t("planning.regionsAll")}</button>
-              <button type="button" onClick={() => setRegionSelection(new Set())}>{t("planning.regionsNone")}</button>
+              <button type="button" onClick={() => setSelectedSlugs(new Set(data.regions.map((r) => r.slug)))}>{t("planning.regionsAll")}</button>
+              <button type="button" onClick={() => setSelectedSlugs(new Set())}>{t("planning.regionsNone")}</button>
               <button type="button" onClick={() => setSelectingRegions(false)}>{t("planning.regionsDone")}</button>
             </>
           ) : null}
@@ -461,7 +512,7 @@ export const PlanningWorkspace: React.FC = () => {
           ) : !data ? (
             <Loading label={t("planning.loading")} />
           ) : (
-            <MapCanvas data={data} hidden={hidden} editor={editor} selectedRegions={regionSelection} onToggleRegion={toggleRegion} selectingRegions={selectingRegions} focusRegion={focusRegion} frontlinePoints={showFrontline ? frontlinePoints : null} controlsRef={mapControls} sideOpen={side} cancelSignal={cancelSignal} shortcuts={shortcuts} readOnly={locked} />
+            <MapCanvas data={data} hidden={hidden} editor={editor} selectedRegions={regionSelection} onToggleRegion={toggleRegion} selectingRegions={selectingRegions} focusRegion={focusRegion} frontlinePoints={frontlineVisible ? frontlinePoints : null} controlsRef={mapControls} sideOpen={side} cancelSignal={cancelSignal} shortcuts={shortcuts} readOnly={locked} />
           )}
 
           <div className="planning-overlay is-left">
@@ -555,9 +606,9 @@ export const PlanningWorkspace: React.FC = () => {
           ) : null}
           {data ? (
             <div className="planning-overlay is-bottom">
-              <span>{detailsLoading ? t("planning.regionLoading") : t("planning.updated", { war: data.war_number ?? "—", at: formatDateTime(data.updated_at) })}</span>
-              <span className="text-fg-3 max-sm:hidden">{t(resistance ? "planning.hourly" : "planning.daily")}</span>
-              <a href="https://github.com/clapfoot/warapi" target="_blank" rel="noreferrer noopener" className="text-fg-3 underline-offset-2 hover:underline max-sm:hidden">{t("planning.source")}</a>
+              <span>{detailsLoading ? t("planning.regionLoading") : mapOffline ? t("planning.mapOfflineTitle") : t("planning.updated", { war: data.war_number ?? "—", at: formatDateTime(updatedAt ?? data.updated_at) })}</span>
+              {!mapOffline ? <span className="text-fg-3 max-sm:hidden">{t(resistance ? "planning.hourly" : "planning.daily")}</span> : null}
+              {!mapOffline ? <a href="https://github.com/clapfoot/warapi" target="_blank" rel="noreferrer noopener" className="text-fg-3 underline-offset-2 hover:underline max-sm:hidden">{t("planning.source")}</a> : null}
             </div>
           ) : null}
         </div>

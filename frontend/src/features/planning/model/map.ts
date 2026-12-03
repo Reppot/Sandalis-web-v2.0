@@ -41,11 +41,18 @@ export interface WorldMap {
 }
 
 export interface FrontlinePoint { x: number; y: number }
+export interface Frontline {
+  points: FrontlinePoint[];
+  war_number: number | null;
+  availability: WorldMap["availability"];
+  updated_at: string | null;
+  next_update_at: string | null;
+}
 
 export const planningApi = {
   overview: () => apiClient.get<WorldMap>("/api/v1/world/map/overview"),
   regions: (keys: string[]) => apiClient.get<WorldMap>("/api/v1/world/map/regions", { params: { regions: keys } }),
-  frontline: () => apiClient.get<{ points: FrontlinePoint[] }>("/api/v1/world/map/frontline"),
+  frontline: () => apiClient.get<Frontline>("/api/v1/world/map/frontline"),
 };
 
 /** Размер картинки гекса War API (1024×888) — единица «мировых» координат карты. */

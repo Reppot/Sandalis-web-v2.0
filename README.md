@@ -18,7 +18,7 @@ The browser talks to one origin. Next proxies /api/v1/* to FastAPI, so session c
 
 ## Local development
 
-Requirements: Node.js 20, Python 3.12 and PostgreSQL 16.
+Requirements: Node.js 24 LTS, Python 3.12 and PostgreSQL 16.
 
 Start only the local database service when using the compose file:
 

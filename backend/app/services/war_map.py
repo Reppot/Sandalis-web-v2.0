@@ -18,6 +18,7 @@ from __future__ import annotations
 import asyncio
 import re
 import time
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from statistics import median
@@ -25,11 +26,12 @@ from typing import Any, Final
 
 import httpx
 
-from app.services.war_api import DYNAMIC_TTL, MAPS_TTL, STATIC_TTL, TEAMS, _get, get_http_client, region_name, region_slug
+from app.services.war_api import DYNAMIC_TTL, FAILURE_RETRY, MAPS_TTL, STATIC_TTL, TEAMS, _cache_freshness, _cache_retry_at, _cached_dynamic, _cached_war, _get, _mark_dynamic_failed, _war_cache_due, _war_generation, get_http_client, region_name, region_slug
 
 SNAPSHOT_TTL: Final[int] = 24 * 3600
 RESISTANCE_TTL: Final[int] = 3600
-RETRY_AFTER: Final[int] = 600
+RETRY_AFTER: Final[int] = FAILURE_RETRY
+DETAILS_TIMEOUT: Final[float] = 18.0
 FLAG_VICTORY: Final[int] = 0x01
 FLAG_SCORCHED: Final[int] = 0x10
 
@@ -99,6 +101,7 @@ class _Snapshot:
     data: dict[str, Any] | None = None
     built: float = 0.0
     failed: float | None = None
+    retry_at: str | None = None
 
 
 _snap = _Snapshot()
@@ -106,12 +109,40 @@ _overview_snap = _Snapshot()
 _lock = asyncio.Lock()
 
 
+def _snapshot_valid(snapshot: _Snapshot, now: float, ttl: int) -> bool:
+    if snapshot.data is None:
+        return False
+    if snapshot.failed is not None:
+        return now - snapshot.failed < RETRY_AFTER
+    if now - snapshot.built >= ttl:
+        return False
+    war = _cached_war()
+    if war is None:
+        return True
+    return _snapshot_matches_war(snapshot.data, war)
+
+
+def _snapshot_matches_war(snapshot: dict[str, Any], war: dict[str, Any]) -> bool:
+    try:
+        phase = "resistance" if is_resistance(war, int(time.time() * 1000)) else "conquest"
+    except ValueError:
+        return False
+    return (
+        snapshot["war_number"] == war.get("warNumber")
+        and snapshot["phase"] == phase
+        and snapshot["winner"] == TEAMS.get(str(war.get("winner")))
+    )
+
+
 def is_resistance(war: dict[str, Any], now_ms: int) -> bool:
     """Война закончилась (есть победитель) или наступило время сопротивления."""
     if str(war.get("winner") or "NONE") != "NONE":
         return True
     start = war.get("resistanceStartTime")
-    return bool(start) and now_ms >= int(start)
+    try:
+        return bool(start) and now_ms >= int(start)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Invalid War API resistance time") from exc
 
 
 def _clamp(v: Any) -> float:
@@ -230,13 +261,9 @@ def _frontline_from_town_halls(points: list[dict[str, Any]]) -> list[dict[str, f
     ]
 
 
-def _region(key: str, static: dict[str, Any], dynamic: dict[str, Any], resistance: bool) -> dict[str, Any] | None:
-    slug = map_slug(key)
-    if slug not in GRID:
-        return None
-    col, row = GRID[slug]
+def _map_items(dynamic: dict[str, Any]) -> list[dict[str, Any]]:
     items = []
-    for it in [] if resistance else dynamic.get("mapItems") or []:
+    for it in dynamic.get("mapItems") or []:
         kind = KINDS.get(int(it.get("iconType") or 0))
         if not kind:
             continue
@@ -247,6 +274,15 @@ def _region(key: str, static: dict[str, Any], dynamic: dict[str, Any], resistanc
             "x": _clamp(it.get("x")), "y": _clamp(it.get("y")),
             "victory": bool(flags & FLAG_VICTORY), "scorched": bool(flags & FLAG_SCORCHED),
         })
+    return items
+
+
+def _region(key: str, static: dict[str, Any], dynamic: dict[str, Any], resistance: bool) -> dict[str, Any] | None:
+    slug = map_slug(key)
+    if slug not in GRID:
+        return None
+    col, row = GRID[slug]
+    items = [] if resistance else _map_items(dynamic)
     labels = [
         {"text": t["text"], "x": _clamp(t.get("x")), "y": _clamp(t.get("y")), "major": t.get("mapMarkerType") == "Major"}
         for t in static.get("mapTextItems") or [] if t.get("text")
@@ -254,32 +290,54 @@ def _region(key: str, static: dict[str, Any], dynamic: dict[str, Any], resistanc
     return {"key": key, "slug": slug, "name": region_name(key), "col": col, "row": row, "items": items, "labels": labels}
 
 
+async def _load_regions(
+    keys: list[str], load: Callable[[str], Awaitable[dict[str, Any] | None]],
+) -> list[dict[str, Any]]:
+    tasks = [asyncio.create_task(load(key)) for key in keys]
+    try:
+        regions = await asyncio.gather(*tasks)
+    except BaseException:
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        raise
+    if not regions or any(region is None for region in regions):
+        raise ValueError("War API: неполный список регионов")
+    return [region for region in regions if region is not None]
+
+
 async def _build() -> dict[str, Any]:
     async with get_http_client() as client:
-        war = await _get(client, "/war", MAPS_TTL)
-        maps = await _get(client, "/maps", MAPS_TTL)
+        war = await _get(client, "/war", MAPS_TTL, allow_stale=False)
+        generation = _war_generation()
+        maps = await _get(client, "/maps", MAPS_TTL, allow_stale=False)
+        paths = ["/war", "/maps"]
         resistance = is_resistance(war, int(time.time() * 1000))
         sem = asyncio.Semaphore(8)
 
         async def one(key: str) -> dict[str, Any] | None:
             async with sem:
-                try:
-                    static = await _get(client, f"/maps/{key}/static", STATIC_TTL)
-                    dynamic = await _get(client, f"/maps/{key}/dynamic/public", DYNAMIC_TTL)
-                except (httpx.HTTPError, ValueError):
-                    return None
+                static_path, dynamic_path = f"/maps/{key}/static", f"/maps/{key}/dynamic/public"
+                paths.append(static_path)
+                static = await _get(client, static_path, STATIC_TTL, allow_stale=False)
+                dynamic = {}
+                if not resistance:
+                    paths.append(dynamic_path)
+                    dynamic = await _get(client, dynamic_path, DYNAMIC_TTL, allow_stale=False)
             return _region(key, static, dynamic, resistance)
 
-        regions = [r for r in await asyncio.gather(*(one(k) for k in maps or [])) if r]
-    if not regions:
-        raise ValueError("War API: нет ни одного региона")
+        keys = [key for key in maps or [] if map_slug(key) in GRID]
+        regions = await _load_regions(keys, one)
+        if generation != _war_generation():
+            raise ValueError("War API: состояние войны изменилось во время загрузки")
     now = datetime.now(UTC)
+    _, checked_at = _cache_freshness(paths)
     return {
         "war_number": war.get("warNumber"),
         "phase": "resistance" if resistance else "conquest",
         "availability": "live",
         "winner": TEAMS.get(str(war.get("winner"))),
-        "updated_at": now.isoformat(),
+        "updated_at": checked_at or now.isoformat(),
         "next_update_at": (now + timedelta(seconds=RESISTANCE_TTL if resistance else SNAPSHOT_TTL)).isoformat(),
         "regions": sorted(regions, key=lambda r: (r["row"], r["col"])),
         "source": "https://war-service-live.foxholeservices.com",
@@ -289,29 +347,32 @@ async def _build() -> dict[str, Any]:
 async def _build_overview() -> dict[str, Any]:
     """Карта-контекст без объектов: динамику регионов загружаем только по запросу выбора."""
     async with get_http_client() as client:
-        war = await _get(client, "/war", MAPS_TTL)
-        maps = await _get(client, "/maps", MAPS_TTL)
+        war = await _get(client, "/war", MAPS_TTL, allow_stale=False)
+        generation = _war_generation()
+        maps = await _get(client, "/maps", MAPS_TTL, allow_stale=False)
+        paths = ["/war", "/maps"]
         resistance = is_resistance(war, int(time.time() * 1000))
         sem = asyncio.Semaphore(8)
 
         async def one(key: str) -> dict[str, Any] | None:
             async with sem:
-                try:
-                    static = await _get(client, f"/maps/{key}/static", STATIC_TTL)
-                except (httpx.HTTPError, ValueError):
-                    return None
+                path = f"/maps/{key}/static"
+                paths.append(path)
+                static = await _get(client, path, STATIC_TTL, allow_stale=False)
             return _region(key, static, {}, True)
 
-        regions = [r for r in await asyncio.gather(*(one(k) for k in maps or [])) if r]
-    if not regions:
-        raise ValueError("War API: нет ни одного региона")
+        keys = [key for key in maps or [] if map_slug(key) in GRID]
+        regions = await _load_regions(keys, one)
+        if generation != _war_generation():
+            raise ValueError("War API: состояние войны изменилось во время загрузки")
     now = datetime.now(UTC)
+    _, checked_at = _cache_freshness(paths)
     return {
         "war_number": war.get("warNumber"),
         "phase": "resistance" if resistance else "conquest",
         "availability": "live",
         "winner": TEAMS.get(str(war.get("winner"))),
-        "updated_at": now.isoformat(),
+        "updated_at": checked_at or now.isoformat(),
         "next_update_at": (now + timedelta(seconds=RESISTANCE_TTL if resistance else SNAPSHOT_TTL)).isoformat(),
         "regions": sorted(regions, key=lambda r: (r["row"], r["col"])),
         "source": "https://war-service-live.foxholeservices.com",
@@ -320,70 +381,154 @@ async def _build_overview() -> dict[str, Any]:
 
 async def world_map_overview() -> dict[str, Any]:
     """Overview содержит только геометрию и подписи; динамические объекты не загружаются."""
+    return await _read_snapshot(_overview_snap, _build_overview)
+
+
+async def _read_snapshot(
+    snapshot: _Snapshot, build: Callable[[], Awaitable[dict[str, Any]]],
+) -> dict[str, Any]:
     async with _lock:
         now = time.monotonic()
-        ttl = RESISTANCE_TTL if _overview_snap.data is not None and _overview_snap.data["phase"] == "resistance" else SNAPSHOT_TTL
-        if _overview_snap.data is not None and (
-            now - _overview_snap.built < ttl or (_overview_snap.failed is not None and now - _overview_snap.failed < RETRY_AFTER)
-        ):
-            if _overview_snap.failed is not None and _overview_snap.data.get("availability") == "live":
-                return {**_overview_snap.data, "availability": "stale"}
-            return _overview_snap.data
+        ttl = RESISTANCE_TTL if snapshot.data is not None and snapshot.data["phase"] == "resistance" else SNAPSHOT_TTL
+        if _snapshot_valid(snapshot, now, ttl):
+            if snapshot.failed is None and _war_cache_due():
+                try:
+                    async with get_http_client() as client:
+                        await _get(client, "/war", MAPS_TTL, allow_stale=False)
+                except (httpx.HTTPError, ValueError):
+                    snapshot.failed = time.monotonic()
+                    snapshot.retry_at = (datetime.now(UTC) + timedelta(seconds=RETRY_AFTER)).isoformat()
+                    return _snapshot_result(snapshot)
+            if _snapshot_valid(snapshot, time.monotonic(), ttl):
+                return _snapshot_result(snapshot)
         try:
-            _overview_snap.data, _overview_snap.built, _overview_snap.failed = await _build_overview(), now, None
+            built = await build()
+            war = _cached_war()
+            if war is None or not _snapshot_matches_war(built, war):
+                raise ValueError("War API: состояние войны изменилось во время загрузки")
+            snapshot.data = built
+            snapshot.built = time.monotonic()
+            snapshot.failed, snapshot.retry_at = None, None
         except (httpx.HTTPError, ValueError):
-            if _overview_snap.data is None:
-                _overview_snap.data = _local_overview()
-                _overview_snap.built = now
-            _overview_snap.failed = now
-        if _overview_snap.failed is not None and _overview_snap.data.get("availability") == "live":
-            return {**_overview_snap.data, "availability": "stale"}
-        return _overview_snap.data
+            if snapshot.data is None:
+                snapshot.data = _local_overview()
+                snapshot.built = now
+            snapshot.failed = time.monotonic()
+            snapshot.retry_at = (datetime.now(UTC) + timedelta(seconds=RETRY_AFTER)).isoformat()
+        return _snapshot_result(snapshot)
 
 
 async def world_map_regions(keys: list[str]) -> dict[str, Any]:
     """Возвращает постройки только для запрошенных гексов; остальные не опрашиваются."""
-    overview = await world_map_overview()
-    wanted = {map_slug(key) for key in keys}
-    available = {region["key"]: region for region in overview["regions"] if region["slug"] in wanted}
-    if not available or overview["phase"] != "conquest" or overview["availability"] != "live":
-        return {**overview, "regions": list(available.values())}
-
-    async with get_http_client() as client:
-        sem = asyncio.Semaphore(8)
-
-        async def load(key: str) -> dict[str, Any]:
-            async with sem:
-                dynamic = await _get(client, f"/maps/{key}/dynamic/public", DYNAMIC_TTL)
-            base = available[key]
-            items = []
-            for it in dynamic.get("mapItems") or []:
-                kind = KINDS.get(int(it.get("iconType") or 0))
-                if not kind:
-                    continue
-                flags = int(it.get("flags") or 0)
-                items.append({
-                    "kind": kind[0], "tier": kind[1],
-                    "team": TEAMS.get(str(it.get("teamId")), "neutral"),
-                    "x": _clamp(it.get("x")), "y": _clamp(it.get("y")),
-                    "victory": bool(flags & FLAG_VICTORY), "scorched": bool(flags & FLAG_SCORCHED),
-                })
-            return {**base, "items": items}
+    started = time.monotonic()
+    async def versioned_overview() -> tuple[dict[str, Any], int]:
+        overview = await world_map_overview()
+        return overview, _war_generation()
 
     try:
-        details = await asyncio.gather(*(load(key) for key in available))
-    except (httpx.HTTPError, ValueError):
+        overview, generation = await asyncio.wait_for(versioned_overview(), timeout=DETAILS_TIMEOUT)
+    except TimeoutError:
+        if _overview_snap.data is None:
+            overview = _local_overview()
+        else:
+            overview = _snapshot_result(_overview_snap)
+            if overview["availability"] == "live":
+                overview = {**overview, "availability": "stale"}
+        overview = {**overview, "next_update_at": datetime.now(UTC).isoformat()}
+        generation = _war_generation()
+    wanted = {map_slug(key) for key in keys}
+    available = {region["key"]: region for region in overview["regions"] if region["slug"] in wanted}
+
+    def inconsistent() -> bool:
+        war = _cached_war()
+        return generation != _war_generation() or (
+            war is not None and not _snapshot_matches_war(overview, war)
+        ) or (overview["availability"] == "live" and war is None)
+
+    def mismatched_result() -> dict[str, Any]:
         return {
             **overview,
-            "availability": "stale",
+            "availability": "offline" if overview["availability"] == "offline" else "stale",
+            "next_update_at": datetime.now(UTC).isoformat(),
             "regions": [{**region, "items": []} for region in available.values()],
         }
-    return {**overview, "regions": details}
+
+    if inconsistent():
+        return mismatched_result()
+    if not available or overview["phase"] != "conquest" or overview["availability"] == "offline":
+        return {**overview, "regions": list(available.values())}
+
+    paths = [f"/maps/{key}/dynamic/public" for key in available]
+    def cached_region(key: str) -> dict[str, Any]:
+        base = available[key]
+        dynamic = _cached_dynamic(f"/maps/{key}/dynamic/public", overview["war_number"])
+        if dynamic is None:
+            return {**base, "items": []}
+        try:
+            return {**base, "items": _map_items(dynamic)}
+        except (TypeError, ValueError):
+            return {**base, "items": []}
+
+    deferred = False
+    if overview["availability"] == "stale":
+        details = [cached_region(key) for key in available]
+    else:
+        async with get_http_client() as client:
+            sem = asyncio.Semaphore(8)
+            started_keys: set[str] = set()
+
+            async def load(key: str) -> dict[str, Any]:
+                path = f"/maps/{key}/dynamic/public"
+                try:
+                    async with sem:
+                        started_keys.add(key)
+                        dynamic = await _get(client, path, DYNAMIC_TTL)
+                    return {**available[key], "items": _map_items(dynamic)}
+                except (httpx.HTTPError, TypeError, ValueError):
+                    if generation == _war_generation():
+                        _mark_dynamic_failed(path)
+                    return cached_region(key)
+
+            tasks = [asyncio.create_task(load(key)) for key in available]
+            try:
+                remaining = max(0.0, DETAILS_TIMEOUT - (time.monotonic() - started))
+                _, pending = await asyncio.wait(tasks, timeout=remaining)
+                for task in pending:
+                    task.cancel()
+                results = await asyncio.gather(*tasks, return_exceptions=True)
+            except BaseException:
+                for task in tasks:
+                    task.cancel()
+                await asyncio.gather(*tasks, return_exceptions=True)
+                raise
+        if inconsistent():
+            return mismatched_result()
+        details = []
+        for key, result in zip(available, results):
+            if isinstance(result, BaseException):
+                if key in started_keys:
+                    _mark_dynamic_failed(f"/maps/{key}/dynamic/public")
+                else:
+                    deferred = True
+                details.append(cached_region(key))
+            else:
+                details.append(result)
+    stale, checked_at = _cache_freshness(paths)
+    result = {**overview, "regions": details}
+    if checked_at is not None:
+        result["updated_at"] = min(overview["updated_at"], checked_at)
+    if stale or deferred:
+        result["availability"] = "stale"
+        if overview["availability"] == "live":
+            result["next_update_at"] = (
+                datetime.now(UTC).isoformat() if deferred else _cache_retry_at(paths) or overview["next_update_at"]
+            )
+    return result
 
 
-async def world_frontline() -> list[dict[str, float]]:
+async def world_frontline(snapshot: dict[str, Any] | None = None) -> list[dict[str, float]]:
     """Агрегирует позицию фронта и отдаёт только координаты линии, без маркеров построек."""
-    snapshot = await world_map()
+    snapshot = snapshot if snapshot is not None else await world_map()
     points = [
         {
             "team": item["team"],
@@ -399,27 +544,31 @@ async def world_frontline() -> list[dict[str, float]]:
 
 async def world_map() -> dict[str, Any]:
     """Суточный снимок карты; при сбое War API — прошлый снимок, если он есть."""
-    async with _lock:
-        now = time.monotonic()
-        ttl = RESISTANCE_TTL if _snap.data is not None and _snap.data["phase"] == "resistance" else SNAPSHOT_TTL
-        if _snap.data is not None and (
-            now - _snap.built < ttl or (_snap.failed is not None and now - _snap.failed < RETRY_AFTER)
-        ):
-            if _snap.failed is not None and _snap.data.get("availability") == "live":
-                return {**_snap.data, "availability": "stale"}
-            return _snap.data
+    return await _read_snapshot(_snap, _build)
+
+
+def _snapshot_result(snapshot: _Snapshot) -> dict[str, Any]:
+    assert snapshot.data is not None
+    if snapshot.failed is None:
+        return snapshot.data
+    result = {
+        **snapshot.data,
+        "availability": "stale" if snapshot.data["availability"] == "live" else "offline",
+        "next_update_at": snapshot.retry_at,
+    }
+    war = _cached_war()
+    if war is not None and war.get("warNumber") == snapshot.data["war_number"]:
         try:
-            _snap.data, _snap.built, _snap.failed = await _build(), now, None
-        except (httpx.HTTPError, ValueError):
-            if _snap.data is None:
-                _snap.data = _local_overview()
-                _snap.built = now
-            _snap.failed = now
-        if _snap.failed is not None and _snap.data.get("availability") == "live":
-            return {**_snap.data, "availability": "stale"}
-        return _snap.data
+            resistance = is_resistance(war, int(time.time() * 1000))
+        except ValueError:
+            resistance = False
+        if resistance:
+            result["phase"] = "resistance"
+            result["winner"] = TEAMS.get(str(war.get("winner")))
+            result["regions"] = [{**region, "items": []} for region in snapshot.data["regions"]]
+    return result
 
 
 def reset_snapshot() -> None:
-    _snap.data, _snap.built, _snap.failed = None, 0.0, None
-    _overview_snap.data, _overview_snap.built, _overview_snap.failed = None, 0.0, None
+    _snap.data, _snap.built, _snap.failed, _snap.retry_at = None, 0.0, None, None
+    _overview_snap.data, _overview_snap.built, _overview_snap.failed, _overview_snap.retry_at = None, 0.0, None, None
