@@ -24,6 +24,7 @@ class Principal(BaseModel):
     scopes: frozenset[str] = Field(default_factory=frozenset)
     display_name: str | None = None
     session_id: str | None = None
+    session_expires_at: datetime | None = None
     # режим разработчика: владелец сайта вошёл в чужой клан с правами командира
     developer: bool = False
     desktop_scan: bool = False
@@ -45,9 +46,14 @@ def hash_clan_token(raw: str) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
+def hash_access_token(raw: str) -> str:
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
 # Поколение сессий: увеличение отзывает все выданные ранее JWT (куки всех посетителей).
 # 2 — очистка данных кланов 2026-10-21 (миграция 0010_reset_clan_data).
 TOKEN_GENERATION: Final[int] = 2
+TOKEN_LEEWAY_SEC: Final[int] = 30
 
 
 def issue_access_token(
@@ -97,7 +103,7 @@ def decode_access_token(token: str) -> Principal:
             algorithms=[settings.JWT_ALG],
             audience=settings.JWT_AUDIENCE,
             issuer=settings.JWT_ISSUER,
-            leeway=30,  # Render free-tier иногда плывёт по времени
+            leeway=TOKEN_LEEWAY_SEC,  # Render free-tier иногда плывёт по времени
             options={"require": ["exp", "sub", "iat"]},
         )
     except jwt.ExpiredSignatureError as exc:
@@ -131,6 +137,7 @@ def decode_access_token(token: str) -> Principal:
         scopes=scopes_for(role, payload.get("xsc", []), payload.get("rsc", [])),
         display_name=payload.get("name"),
         session_id=payload.get("jti"),
+        session_expires_at=datetime.fromtimestamp(int(payload["exp"]), UTC) + timedelta(seconds=TOKEN_LEEWAY_SEC),
         developer=developer,
         desktop_scan=bool(payload.get("dsk")),
     )

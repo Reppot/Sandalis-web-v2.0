@@ -589,6 +589,8 @@ def test_owner_picks_guild_and_becomes_clan_owner(db, monkeypatch):
                 assert r.status_code == 302, r.text
                 assert r.headers["location"] == f"{settings.FRONTEND_URL}?setup=guild"
                 assert settings.SESSION_COOKIE_NAME not in c.cookies
+                assert any(OAUTH_STATE_COOKIE in cookie and "max-age=0" in cookie.lower()
+                           for cookie in r.headers.get_list("set-cookie"))
 
                 setup = await c.get(f"{API}/auth/discord/setup")
                 assert setup.status_code == 200, setup.text

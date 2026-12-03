@@ -150,6 +150,15 @@ export interface ClanApiTokenCreated {
   message: string;
 }
 
+export interface ClanApiToken {
+  id: string;
+  label: string;
+  role: ClanRole;
+  created_at: string;
+  expires_at: string | null;
+  revoked_at: string | null;
+}
+
 export interface ClanWebhook {
   discord_webhook_configured: boolean;
   discord_webhook_hint: string | null;
@@ -158,6 +167,12 @@ export interface ClanWebhook {
 }
 
 export const integrationsApi = {
+  listClanTokens(): Promise<ClanApiToken[]> {
+    return apiClient.get<ClanApiToken[]>("/api/v1/auth/clan-token");
+  },
+  revokeClanToken(id: string): Promise<void> {
+    return apiClient.delete<void>(`/api/v1/auth/clan-token/${encodeURIComponent(id)}`);
+  },
   /** Клановый токен для ботов (X-Clan-Token). raw_token показывается один раз. */
   createClanToken(input: { label: string; role: ClanRole; expiresInHours: number | null }): Promise<ClanApiTokenCreated> {
     return apiClient.post<ClanApiTokenCreated>("/api/v1/auth/clan-token", {

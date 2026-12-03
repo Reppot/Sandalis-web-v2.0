@@ -68,6 +68,11 @@ class PermissionDeniedError(AppError):
     code = "forbidden"
     message_key = "errors.forbidden"
 
+    def __init__(self, *, message_key: str | None = None, params: dict[str, Any] | None = None, **kwargs: Any) -> None:
+        if message_key is None and not (params or {}).get("scopes"):
+            message_key = "errors.forbidden_generic"
+        super().__init__(message_key=message_key, params=params, **kwargs)
+
 
 class ClanContextMissingError(AppError):
     status_code = status.HTTP_401_UNAUTHORIZED

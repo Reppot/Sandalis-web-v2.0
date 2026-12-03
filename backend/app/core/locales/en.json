@@ -1,5 +1,7 @@
 {
   "errors": {
+    "forbidden_generic": "You do not have permission to perform this action.",
+    "invalid_origin": "Request blocked because the page is on an untrusted site. Open Chronum directly and try again.",
     "internal": "Internal server error. Please try again later.",
     "unauthorized": "Clan authentication required.",
     "token_expired": "Session expired. Please sign in again.",

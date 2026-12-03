@@ -19,6 +19,101 @@ def client() -> AsyncClient:
     return AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver")
 
 
+def test_logout_revokes_only_the_current_session(db):
+    async def main() -> None:
+        async with client() as first, client() as second:
+            data = {"user_id": "logout-user", "clan_id": "CLAN_A", "role": "member"}
+            token1 = (await first.post(f"{API}/auth/dev-token", json=data)).json()["access_token"]
+            token2 = (await second.post(f"{API}/auth/dev-token", json=data)).json()["access_token"]
+            assert (await first.post(f"{API}/auth/logout")).status_code == 204
+            assert (await first.get(f"{API}/auth/me", headers={"Authorization": f"Bearer {token1}"})).status_code == 401
+            assert (await second.get(f"{API}/auth/me")).status_code == 200
+            assert (await second.post(f"{API}/auth/logout", headers={"Authorization": f"Bearer {token2}"})).status_code == 204
+            assert (await second.get(f"{API}/auth/me", headers={"Authorization": f"Bearer {token2}"})).status_code == 401
+
+    run(main())
+
+
+def test_guest_token_cannot_be_replayed_after_logout(db):
+    async def main() -> None:
+        async with client() as c:
+            guest = await c.post(f"{API}/auth/guest")
+            assert guest.status_code == 200
+            auth = {"Authorization": f"Bearer {guest.json()['access_token']}"}
+            assert (await c.get(f"{API}/auth/me", headers=auth)).status_code == 200
+            assert (await c.post(f"{API}/auth/logout", headers=auth)).status_code == 204
+            assert (await c.get(f"{API}/auth/me", headers=auth)).status_code == 401
+            assert (await c.post(f"{API}/auth/logout", headers=auth)).status_code == 204
+            assert (await c.post(f"{API}/auth/logout", headers={"Authorization": "Bearer invalid"})).status_code == 204
+
+    run(main())
+
+
+def test_private_api_responses_are_not_cacheable(db):
+    async def main() -> None:
+        await seed_clan()
+        async with client() as c:
+            response = await c.get(f"{API}/auth/me", headers=bearer())
+            assert response.status_code == 200
+            assert "no-store" in response.headers["cache-control"]
+            vary = response.headers["vary"].lower()
+            assert "authorization" in vary and "cookie" in vary
+            error = await c.get(f"{API}/auth/me")
+            assert error.status_code == 401 and "no-store" in error.headers["cache-control"]
+            asset = await c.get(f"{API}/assets/ui/reports.svg")
+            assert "public" in asset.headers["cache-control"]
+
+    run(main())
+
+
+def test_cookie_writes_reject_cross_origin_requests(db):
+    async def main() -> None:
+        async with client() as c:
+            signed_in = await c.post(f"{API}/auth/dev-token", json={"user_id": "csrf", "clan_id": "CLAN_A"})
+            token = signed_in.json()["access_token"]
+            url = f"{API}/auth/me/locale"
+            blocked = await c.put(url, json={"locale": "en"}, headers={"Origin": "https://evil.example"})
+            assert blocked.status_code == 403
+            same_site = await c.put(url, json={"locale": "en"}, headers={"Origin": settings.FRONTEND_URL})
+            assert same_site.status_code == 200
+            bearer_with_cookie = await c.put(url, json={"locale": "en"}, headers={
+                "Origin": "https://evil.example", "Authorization": f"Bearer {token}",
+            })
+            assert bearer_with_cookie.status_code == 403
+        async with client() as api:
+            bearer_without_cookie = await api.put(url, json={"locale": "en"}, headers={
+                "Origin": "https://evil.example", "Authorization": f"Bearer {token}",
+            })
+            assert bearer_without_cookie.status_code == 200
+
+    run(main())
+
+
+def test_clan_api_tokens_can_be_listed_and_revoked_only_by_their_clan(db):
+    async def main() -> None:
+        await seed_clan("CLAN_A")
+        await seed_clan("CLAN_B")
+        owner_a = bearer(user_id="owner-a", clan_id="CLAN_A", role=ClanRole.OWNER)
+        owner_b = bearer(user_id="owner-b", clan_id="CLAN_B", role=ClanRole.OWNER)
+        member = bearer(user_id="member", clan_id="CLAN_A", role=ClanRole.MEMBER)
+        async with client() as c:
+            issued = await c.post(f"{API}/auth/clan-token", headers=owner_a,
+                                  json={"label": "bot", "role": "guest", "expires_in_hours": None})
+            assert issued.status_code == 201, issued.text
+            token = issued.json()
+            assert (await c.get(f"{API}/auth/me", headers={"X-Clan-Token": token["raw_token"]})).status_code == 200
+            listed = await c.get(f"{API}/auth/clan-token", headers=owner_a)
+            assert listed.status_code == 200
+            assert [item["id"] for item in listed.json()] == [token["id"]]
+            assert "raw_token" not in listed.text and "token_hash" not in listed.text
+            assert (await c.get(f"{API}/auth/clan-token", headers=member)).status_code == 403
+            assert (await c.delete(f"{API}/auth/clan-token/{token['id']}", headers=owner_b)).status_code == 404
+            assert (await c.delete(f"{API}/auth/clan-token/{token['id']}", headers=owner_a)).status_code == 204
+            assert (await c.get(f"{API}/auth/me", headers={"X-Clan-Token": token["raw_token"]})).status_code == 401
+
+    run(main())
+
+
 def test_dev_token_and_me(db):
     async def main() -> None:
         await seed_catalog_item()

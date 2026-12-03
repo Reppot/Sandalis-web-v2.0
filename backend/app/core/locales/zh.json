@@ -1,5 +1,7 @@
 {
   "errors": {
+    "forbidden_generic": "您没有执行此操作的权限。",
+    "invalid_origin": "请求已阻止：页面位于不受信任的网站上。请直接打开 Chronum 并重试。",
     "internal": "服务器内部错误，请稍后再试。",
     "unauthorized": "需要登录军团。",
     "token_expired": "会话已过期，请重新登录。",
