@@ -38,6 +38,8 @@ class WorldRead(BaseModel):
     war: WarRead
     regions: list[RegionRead]
     source: str
+    availability: Literal["live", "stale"] = "live"
+    updated_at: str | None = None
 
 
 class MapItemRead(BaseModel):
@@ -86,3 +88,7 @@ class FrontlinePointRead(BaseModel):
 
 class FrontlineRead(BaseModel):
     points: list[FrontlinePointRead]
+    war_number: int | None = None
+    availability: Literal["live", "stale", "offline"] = "live"
+    updated_at: str | None = None
+    next_update_at: str | None = None

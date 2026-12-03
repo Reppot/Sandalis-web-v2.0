@@ -178,7 +178,7 @@ def test_login_redirects_to_discord_with_signed_state(db, monkeypatch):
             assert state.clan_id == "CLAN_A"
             assert state.return_to == "/cabinet"
             assert state.nonce
-            assert r.cookies.get(OAUTH_STATE_COOKIE) == state.nonce
+            assert r.cookies.get(f"{OAUTH_STATE_COOKIE}_{state.nonce}") == state.nonce
             assert OAUTH_STATE_COOKIE in r.headers["set-cookie"]
             assert "HttpOnly" in r.headers["set-cookie"]
             assert "samesite=lax" in r.headers["set-cookie"].lower()
@@ -339,6 +339,7 @@ def test_callback_membership_required_and_default_clan_join(db, monkeypatch):
                 assert body["error"]["message"].startswith("Вы не состоите ни в одном клане")
 
         # 2) redirect-режим той же ошибки -> 302 FRONTEND_URL?error=forbidden
+        state = make_state()
         with discord_mock():
             async with client() as c:
                 r = await c.get(
@@ -452,6 +453,7 @@ def test_callback_discord_token_error_maps_to_502(db, monkeypatch):
                     "Discord не выдал токен доступа. Попробуйте войти ещё раз."
                 )
 
+        state = make_state(clan_id="CLAN_A")
         with discord_mock(token_status=500):
             async with client() as c:
                 r = await c.get(

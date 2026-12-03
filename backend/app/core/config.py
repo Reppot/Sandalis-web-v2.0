@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 from functools import lru_cache
+from ipaddress import ip_address
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -118,6 +120,22 @@ class Settings(BaseSettings):
                 )
             if self.JWT_SECRET.strip().lower().startswith(("change-me", "changeme", "replace-me", "your-secret")):
                 raise ValueError("JWT_SECRET must not be a placeholder when ENV=prod")
+            try:
+                frontend = urlsplit(self.FRONTEND_URL)
+                host = (frontend.hostname or "").lower().rstrip(".")
+                local_host = host == "localhost" or host.endswith(".localhost")
+                try:
+                    local_host = local_host or ip_address(host).is_loopback
+                except ValueError:
+                    pass
+                if (frontend.scheme != "https" or not host or local_host or frontend.username or
+                        frontend.password or frontend.path not in ("", "/") or frontend.query or frontend.fragment):
+                    raise ValueError
+                _ = frontend.port  # force validation of an explicitly supplied port
+            except ValueError:
+                raise ValueError("FRONTEND_URL must be a non-local HTTPS origin when ENV=prod") from None
+            # A copied local example must never silently issue insecure production cookies.
+            self.COOKIE_SECURE = True
         return self
 
 
