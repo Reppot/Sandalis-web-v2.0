@@ -77,7 +77,8 @@ class Settings(BaseSettings):
 
     # --- Frontend / session-cookie --------------------------------------
     FRONTEND_URL: str = "http://localhost:3000"
-    CORS_ORIGINS: list[str] = ["http://localhost:3000"]
+    # Same-origin proxy needs no CORS; direct cross-origin clients must opt in.
+    CORS_ORIGINS: list[str] = []
     SESSION_TTL_MINUTES: int = 60            # Max-Age куки = TTL * 60
     AUTH_MEMBERSHIP_CHECK: bool = True        # актуальные роли/членство проверяются для JWT-запросов
     COOKIE_SECURE: bool = False              # в prod -> true
@@ -115,6 +116,8 @@ class Settings(BaseSettings):
                 raise ValueError(
                     f"JWT_SECRET must be at least {minimum_bytes} bytes for {self.JWT_ALG} when ENV=prod"
                 )
+            if self.JWT_SECRET.strip().lower().startswith(("change-me", "changeme", "replace-me", "your-secret")):
+                raise ValueError("JWT_SECRET must not be a placeholder when ENV=prod")
         return self
 
 

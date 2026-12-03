@@ -17,6 +17,7 @@ from app.models.rbac import Clan, ClanApiToken, ClanMembership, User
 from app.schemas.auth import (
     ClanApiTokenCreate,
     ClanApiTokenCreated,
+    ClanApiTokenRead,
     DevTokenRequest,
     MeRead,
     SetupGuildRead,
@@ -448,3 +449,32 @@ class AuthService:
             raw_token=raw_token,
             message=self.t.t("clan_token.created", domain=DOMAIN, label=row.label),
         )
+
+    async def list_clan_api_tokens(self, principal) -> list[ClanApiTokenRead]:  # noqa: ANN001
+        if principal.subject_type != "user":
+            raise PermissionDeniedError(message_key="clan_token.users_only", domain=DOMAIN)
+        with bypass_clan_filter():
+            rows = (await self.session.execute(
+                select(ClanApiToken).where(ClanApiToken.clan_id == principal.clan_id)
+                .order_by(ClanApiToken.created_at.desc())
+            )).scalars().all()
+        return [ClanApiTokenRead(
+            id=str(row.id), label=row.label, role=row.role, created_at=row.created_at,
+            expires_at=row.expires_at, revoked_at=row.revoked_at,
+        ) for row in rows]
+
+    async def revoke_clan_api_token(self, principal, token_id) -> None:  # noqa: ANN001
+        if principal.subject_type != "user":
+            raise PermissionDeniedError(message_key="clan_token.users_only", domain=DOMAIN)
+        with bypass_clan_filter():
+            row = (await self.session.execute(select(ClanApiToken).where(
+                ClanApiToken.id == token_id, ClanApiToken.clan_id == principal.clan_id,
+            ))).scalar_one_or_none()
+        if row is None:
+            raise NotFoundError()
+        if ROLE_RANK[row.role] > ROLE_RANK[principal.role]:
+            raise PermissionDeniedError(message_key="clan_token.role_too_high", domain=DOMAIN,
+                                        params={"role": row.role.value})
+        if row.revoked_at is None:
+            row.revoked_at = datetime.now(UTC)
+            await self.session.commit()

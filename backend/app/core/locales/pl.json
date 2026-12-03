@@ -1,5 +1,7 @@
 {
   "errors": {
+    "forbidden_generic": "Nie masz uprawnień do wykonania tej czynności.",
+    "invalid_origin": "Żądanie odrzucono, ponieważ strona znajduje się w niezaufanej witrynie. Otwórz Chronum bezpośrednio i spróbuj ponownie.",
     "internal": "Wewnętrzny błąd serwera. Spróbuj później.",
     "unauthorized": "Wymagane zalogowanie w klanie.",
     "token_expired": "Sesja wygasła. Zaloguj się ponownie.",

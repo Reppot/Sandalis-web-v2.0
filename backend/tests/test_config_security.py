@@ -4,6 +4,9 @@ import pytest
 from pydantic import ValidationError
 
 from app.core.config import Settings
+from app.core.errors import PermissionDeniedError
+from app.core.i18n import Translator
+from app.services.discord_oauth import safe_return_to
 
 
 def make_settings(**overrides: object) -> Settings:
@@ -28,3 +31,27 @@ def test_production_settings_accept_a_strong_hmac_secret() -> None:
 def test_only_supported_hmac_algorithms_are_accepted() -> None:
     with pytest.raises(ValidationError):
         make_settings(JWT_ALG="none")
+
+
+def test_production_does_not_allow_localhost_cors_by_default(monkeypatch) -> None:
+    monkeypatch.delenv("CORS_ORIGINS", raising=False)
+    assert make_settings(_env_file=None).CORS_ORIGINS == []
+
+
+def test_production_rejects_placeholder_secrets_even_if_long() -> None:
+    with pytest.raises(ValidationError, match="placeholder"):
+        make_settings(JWT_SECRET="change-me-" + "x" * 40)
+
+
+def test_oauth_redirect_rejects_backslashes_and_control_characters() -> None:
+    base = "https://chronum.example"
+    for candidate in ("//evil.example", "/\\evil.example", "/ok\r\nX-Test: bad", "javascript:alert(1)"):
+        assert safe_return_to(candidate, base) == base
+    assert safe_return_to("/planning?tab=map", base) == base + "/planning?tab=map"
+    assert safe_return_to(base + "/orders", base) == base + "/orders"
+
+
+def test_permission_errors_without_scope_have_no_unfilled_placeholder() -> None:
+    message = PermissionDeniedError().localize(Translator(locale="en"))
+    assert "{" not in message
+    assert "reports:delete" in PermissionDeniedError(params={"scopes": "reports:delete"}).localize(Translator(locale="en"))

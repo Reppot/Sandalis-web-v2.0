@@ -280,6 +280,11 @@ def safe_return_to(return_to: str | None, base_url: str | None = None) -> str:
     if not return_to:
         return base
 
+    # Browsers normalize backslashes as slashes; control characters can also
+    # change URL interpretation or create unsafe response headers.
+    if "\\" in return_to or any(ord(char) < 32 or ord(char) == 127 for char in return_to):
+        return base
+
     candidate = return_to.strip()
     if candidate.startswith("/") and not candidate.startswith("//"):
         return f"{base}{candidate}"

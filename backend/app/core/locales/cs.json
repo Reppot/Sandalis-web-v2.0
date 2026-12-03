@@ -1,5 +1,7 @@
 {
   "errors": {
+    "forbidden_generic": "K provedení této akce nemáte oprávnění.",
+    "invalid_origin": "Požadavek byl odmítnut, protože stránka je na nedůvěryhodném webu. Otevřete Chronum přímo a zkuste to znovu.",
     "internal": "Vnitřní chyba serveru. Zkuste to prosím později.",
     "unauthorized": "Je vyžadováno přihlášení do klanu.",
     "token_expired": "Relace vypršela. Přihlaste se prosím znovu.",

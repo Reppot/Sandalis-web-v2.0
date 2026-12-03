@@ -14,9 +14,10 @@ from app.core.db import AsyncSessionLocal
 from app.core.errors import PermissionDeniedError, UnauthorizedError
 from app.core.i18n import Translator, normalize_locale, parse_accept_language
 from app.core.permissions import ClanRole, Scopes, has_scope, scopes_for
-from app.core.security import Principal, decode_access_token, hash_clan_token
+from app.core.security import Principal, decode_access_token, hash_access_token, hash_clan_token
 from app.core.tenancy import bind_session_to_clan, bypass_clan_filter, set_current_clan_id
 from app.models.rbac import ClanApiToken, ClanMembership
+from app.models.revoked_session import RevokedSession
 
 bearer_scheme = HTTPBearer(auto_error=False, scheme_name="ClanJWT")
 
@@ -98,14 +99,20 @@ async def get_principal(
     Единая точка извлечения clan_id. ВАЖНО: dependency асинхронная —
     значит ContextVar, установленный здесь, виден в эндпоинте и сервисах.
     """
+    raw_access_token = None
     if credentials is not None and credentials.scheme.lower() == "bearer":
-        principal = decode_access_token(credentials.credentials)
+        raw_access_token = credentials.credentials
+        principal = decode_access_token(raw_access_token)
     elif session_cookie:
-        principal = decode_access_token(session_cookie)
+        raw_access_token = session_cookie
+        principal = decode_access_token(raw_access_token)
     elif clan_token:
         principal = await _principal_from_clan_token(session, clan_token)
     else:
         raise UnauthorizedError()
+
+    if raw_access_token and await session.get(RevokedSession, hash_access_token(raw_access_token)):
+        raise UnauthorizedError(code="invalid_token")
 
     if principal.desktop_scan and not (
         request.method == "POST" and request.url.path.rstrip("/") == "/api/v1/stockpiles/import-scan"

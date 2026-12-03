@@ -98,6 +98,12 @@ def _bar(ratio: float, width: int = 10) -> str:
     return "▰" * full + "▱" * (width - full)
 
 
+def _plain_discord_text(value: str) -> str:
+    """Display user content without allowing it to add Markdown or mentions."""
+    text = str(value).replace("\r", " ").replace("\n", " ").replace("@", "@\u200b")
+    return "".join("\\" + char if char in "\\`*_{}[]()<>~|" else char for char in text)
+
+
 def order_embed(report: OrderReport, t: Translator, delivered: dict[uuid.UUID, int], names: CatalogNames | None = None) -> dict[str, Any]:
     """Компактный эмбед: полоса выполнения, несделанные строки (до 8), статус, срок, исполнители.
     Полный список и журнал — на сайте (кнопка «Открыть на сайте»)."""
@@ -111,7 +117,7 @@ def order_embed(report: OrderReport, t: Translator, delivered: dict[uuid.UUID, i
     ratio = done / ordered if ordered else 0.0
 
     rows: list[str] = []
-    meta = [report.meta.get(k) for k in ("region", "stockpile") if report.meta.get(k)]
+    meta = [_plain_discord_text(report.meta[k]) for k in ("region", "stockpile") if report.meta.get(k)]
     if meta:
         rows.append(f"📦 {' • '.join(meta)}")
     rows.append(f"`{_bar(ratio)}` **{round(ratio * 100)}%** · {done}/{ordered} {units['crate']}")
@@ -120,7 +126,7 @@ def order_embed(report: OrderReport, t: Translator, delivered: dict[uuid.UUID, i
     for line in open_lines[:SHOWN_LINES]:
         got = delivered.get(line.id, 0)
         amount = f"{got}/{line.quantity}" if got else str(line.quantity)
-        rows.append(f"• {local_name(line, names, t.locale)} — **{amount}** {units[line.unit]}")
+        rows.append(f"• {_plain_discord_text(local_name(line, names, t.locale))} — **{amount}** {units[line.unit]}")
     if len(open_lines) > SHOWN_LINES:
         rows.append(tr("report.embed.more", n=len(open_lines) - SHOWN_LINES))
     finished = len(report.lines) - len(open_lines)
@@ -136,13 +142,13 @@ def order_embed(report: OrderReport, t: Translator, delivered: dict[uuid.UUID, i
                    "value": ", ".join(f"<@{a['user_id']}>" for a in report.assignees or []) or tr("report.embed.nobody"),
                    "inline": True})
     return {
-        "title": f"📋 {report.title}"[:256],
+        "title": f"📋 {_plain_discord_text(report.title)}"[:256],
         "url": site_url(report.id),
         "description": truncate_lines(rows),
         "color": STATUS_COLORS[status],
         "fields": fields,
         "timestamp": report.created_at.isoformat(),
-        "footer": {"text": f"{tr('report.embed.author')}: {report.created_by_name or report.created_by} · SINDARIS"},
+        "footer": {"text": f"{tr('report.embed.author')}: {_plain_discord_text(report.created_by_name or report.created_by)} · SINDARIS"},
     }
 
 

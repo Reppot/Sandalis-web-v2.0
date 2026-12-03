@@ -205,3 +205,12 @@ class ClanApiTokenCreated(BaseModel):
     expires_at: datetime | None
     raw_token: str           # показывается ОДИН раз, хранится только sha256
     message: str
+
+
+class ClanApiTokenRead(BaseModel):
+    id: str
+    label: str
+    role: ClanRole
+    created_at: datetime
+    expires_at: datetime | None
+    revoked_at: datetime | None

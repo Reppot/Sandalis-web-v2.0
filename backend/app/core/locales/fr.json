@@ -1,5 +1,7 @@
 {
   "errors": {
+    "forbidden_generic": "Vous n’avez pas l’autorisation d’effectuer cette action.",
+    "invalid_origin": "Requête bloquée : la page se trouve sur un site non fiable. Ouvrez Chronum directement et réessayez.",
     "internal": "Erreur interne du serveur. Réessayez plus tard.",
     "unauthorized": "Connexion au clan requise.",
     "token_expired": "La session a expiré. Reconnectez-vous.",

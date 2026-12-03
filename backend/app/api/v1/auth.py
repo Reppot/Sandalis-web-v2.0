@@ -12,6 +12,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from fastapi import APIRouter, Cookie, Depends, Header, Query, Request, Response, status
 from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy import delete, func, select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import (
@@ -26,14 +27,16 @@ from app.core.errors import AppError, NotFoundError, PermissionDeniedError, Unau
 from app.core.i18n import Translator, normalize_locale
 from app.core.rate_limit import enforce_rate_limit
 from app.core.permissions import ALL_PERMISSIONS, ClanRole, Scopes, has_scope, scopes_for
-from app.core.security import Principal, is_site_admin, issue_access_token
+from app.core.security import Principal, decode_access_token, hash_access_token, is_site_admin, issue_access_token
 from app.core.tenancy import bypass_clan_filter
 from app.models.desktop_handoff import DesktopAuthHandoff
 from app.models.rbac import Clan, ClanMembership, User
+from app.models.revoked_session import RevokedSession
 from app.models.setup import DiscordSetup
 from app.schemas.auth import (
     ClanApiTokenCreate,
     ClanApiTokenCreated,
+    ClanApiTokenRead,
     DeveloperClanRead,
     DeveloperEnter,
     DevTokenRequest,
@@ -282,6 +285,25 @@ async def create_clan_token(
     return created
 
 
+@router.get("/clan-token", response_model=list[ClanApiTokenRead], summary="Список API-токенов клана")
+async def list_clan_tokens(
+    service: AuthServiceDep,
+    principal: Annotated[Principal, Depends(PermissionChecker([Scopes.CLAN_TOKENS]))],
+) -> list[ClanApiTokenRead]:
+    return await service.list_clan_api_tokens(principal)
+
+
+@router.delete("/clan-token/{token_id}", status_code=status.HTTP_204_NO_CONTENT,
+               summary="Отозвать API-токен клана")
+async def revoke_clan_token(
+    token_id: uuid.UUID,
+    service: AuthServiceDep,
+    principal: Annotated[Principal, Depends(PermissionChecker([Scopes.CLAN_TOKENS]))],
+) -> Response:
+    await service.revoke_clan_api_token(principal, token_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 # ---------------- Discord OAuth (stateless JWT) ------------------------------- #
 @router.get(
     "/discord/login",
@@ -400,6 +422,7 @@ async def discord_callback(
                     _discord_setup_redirect(oauth_state.return_to), status_code=status.HTTP_302_FOUND
                 )
             _set_setup_cookie(body, setup)
+            _clear_oauth_state_cookie(body)
             return body
         membership = await service.resolve_discord_membership(
             user_id=profile.id,
@@ -679,10 +702,31 @@ async def developer_enter(payload: DeveloperEnter, response: Response, principal
 @router.post(
     "/logout",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Выйти: удалить session-cookie (stateless JWT просто перестаёт передаваться)",
+    summary="Выйти и отозвать текущую сессию",
     responses={204: {"description": "Cookie removed"}},
 )
-async def logout() -> Response:
+async def logout(request: Request, session: DbDep) -> Response:
+    tokens = set()
+    if cookie := request.cookies.get(settings.SESSION_COOKIE_NAME):
+        tokens.add(cookie)
+    scheme, _, bearer = request.headers.get("authorization", "").partition(" ")
+    if scheme.lower() == "bearer" and bearer.strip():
+        tokens.add(bearer.strip())
+
+    valid_tokens = []
+    for token in tokens:
+        try:
+            principal = decode_access_token(token)
+        except UnauthorizedError:
+            continue
+        if principal.session_expires_at:
+            valid_tokens.append({"token_hash": hash_access_token(token), "expires_at": principal.session_expires_at})
+
+    if valid_tokens:
+        await session.execute(delete(RevokedSession).where(RevokedSession.expires_at <= datetime.now(UTC)))
+        await session.execute(insert(RevokedSession).values(valid_tokens).on_conflict_do_nothing())
+        await session.commit()
     response = Response(status_code=status.HTTP_204_NO_CONTENT)
-    response.delete_cookie(key=settings.SESSION_COOKIE_NAME, path="/")
+    response.delete_cookie(key=settings.SESSION_COOKIE_NAME, path="/", httponly=True,
+                           secure=settings.COOKIE_SECURE, samesite=settings.COOKIE_SAMESITE)
     return response

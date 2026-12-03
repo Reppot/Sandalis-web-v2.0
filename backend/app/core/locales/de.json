@@ -1,5 +1,7 @@
 {
   "errors": {
+    "forbidden_generic": "Sie haben keine Berechtigung für diese Aktion.",
+    "invalid_origin": "Die Anfrage wurde blockiert, weil die Seite auf einer nicht vertrauenswürdigen Website liegt. Öffnen Sie Chronum direkt und versuchen Sie es erneut.",
     "internal": "Interner Serverfehler. Bitte versuch es später noch einmal.",
     "unauthorized": "Anmeldung im Clan erforderlich.",
     "token_expired": "Die Sitzung ist abgelaufen. Bitte melde dich erneut an.",

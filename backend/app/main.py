@@ -9,10 +9,12 @@ import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.types import Scope
 
@@ -95,13 +97,34 @@ async def locale_middleware(request: Request, call_next) -> Response:
     started_at = time.perf_counter()
     status_code = 500
     try:
-        response: Response = await call_next(request)
+        origin = request.headers.get("origin")
+        frontend = urlsplit(settings.FRONTEND_URL)
+        allowed_origins = {f"{frontend.scheme}://{frontend.netloc}", *settings.CORS_ORIGINS}
+        cross_origin_cookie_write = (
+            request.method not in {"GET", "HEAD", "OPTIONS"}
+            and bool(request.cookies.get(settings.SESSION_COOKIE_NAME))
+            and ((origin is not None and origin not in allowed_origins)
+                 or (origin is None and request.headers.get("sec-fetch-site") == "cross-site"))
+        )
+        if cross_origin_cookie_write:
+            response = JSONResponse(status_code=403, content={"error": {
+                "code": "invalid_origin", "message": request.state.translator.t("errors.invalid_origin"),
+                "locale": locale,
+            }})
+        else:
+            response = await call_next(request)
         status_code = response.status_code
         response.headers.setdefault("Content-Language", locale)
         response.headers.setdefault("X-Chronum-Request-ID", request_id)
         # API и /assets отдаются через прокси Next без его заголовков — базовые ставим здесь
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        if request.url.path.startswith(f"{settings.API_V1_PREFIX}/") and not request.url.path.startswith(
+            f"{settings.API_V1_PREFIX}/assets/"
+        ):
+            response.headers["Cache-Control"] = "private, no-store"
+            for name in ("Authorization", "Cookie", "X-Clan-Token"):
+                response.headers.add_vary_header(name)
         return response
     finally:
         if not request.url.path.startswith(f"{settings.API_V1_PREFIX}/assets/"):
