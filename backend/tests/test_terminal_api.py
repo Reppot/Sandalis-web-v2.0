@@ -21,6 +21,24 @@ API = "/api/v1"
 WEBHOOK = "https://discord.com/api/webhooks/123/secret-token-abcd"
 
 
+def test_parse_rejects_oversized_input_without_blocking_other_requests(db):
+    async def main() -> None:
+        await seed_clan()
+        async with client() as c:
+            response = await c.post(f"{API}/items/parse", headers=bearer(role=ClanRole.GUEST),
+                                    json={"text": "a - " * 80000 + "x"})
+            assert response.status_code == 422
+            assert response.json()["error"]["code"] == "inventory_input_limit"
+            assert (await c.get(f"{API}/content")).status_code == 200
+
+            response = await c.post(f"{API}/items/parse", headers=bearer(role=ClanRole.GUEST),
+                                    json={"text": "Bandages,1\n" * 2001})
+            assert response.status_code == 422
+            assert response.json()["error"]["code"] == "inventory_input_limit"
+
+    run(main())
+
+
 def client() -> AsyncClient:
     return AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver")
 

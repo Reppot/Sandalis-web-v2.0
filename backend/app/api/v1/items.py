@@ -92,7 +92,8 @@ async def list_items(
     summary="Разобрать отчёт сканера/Discord/CSV и сопоставить строки с каталогом",
     dependencies=CatalogRead,
 )
-async def parse_report(payload: ParseRequest, service: ServiceDep) -> ParseResult:
+async def parse_report(request: Request, payload: ParseRequest, service: ServiceDep) -> ParseResult:
+    await enforce_rate_limit(request, scope="items.parse", limit=90, window_seconds=600)
     return _parse_result(await service.parse(payload.text))
 
 

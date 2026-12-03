@@ -19,14 +19,19 @@ from typing import Any, Literal
 Unit = Literal["crate", "unit"]
 
 HEADER_HINTS = re.compile(r"public|private|x:\s*[-\d.]+|y:\s*[-\d.]+|valley|port|king", re.I)
-REPORT_HEADER = re.compile(
-    r"^(?:Clanshead|.+?\s-\s.+?\s-\s.+?\s-\s(?:Public|Private)).*X:\s*[-\d.]+\s+Y:\s*[-\d.]+.*,",
-    re.I,
-)
+# Item names in the catalog are limited to 200 characters. Keeping a generous
+# per-record limit also bounds all parsing work for untrusted text and JSON.
+MAX_INVENTORY_LINE_LENGTH = 512
+MAX_INVENTORY_ROWS = 2000
+
+
+class InventoryInputLimitError(Exception):
+    """The input cannot be parsed safely without discarding user data."""
+
 CRATE_SUFFIX = re.compile(r"\s*\((?:ящик|ящ|штука|шт|crate|crates?)\)\s*$", re.I)
 UNIT_SUFFIX = re.compile(r"\s+(?:ящиков|ящика|ящик|ящ|штук|штука|шт)\.?\s*$", re.I)
 COUNT_WORDS = re.compile(r"ящиков|ящика|ящик|ящ\.?|шт\.?|крат|crates?|crate|штук|шт")
-FREE_LINE = re.compile(r"^(.*?\S)\s+[x×]?\s*(\d+)\s*(шт\.?|ящ\.?|ящиков|crates?)?\.?$", re.I)
+FREE_LINE = re.compile(r"(?<!\S)(?:[x×]\s*)?(\d+)(?:\s*(шт\.?|ящ\.?|ящиков|crates?))?\.?$", re.I)
 COLON_COUNT = re.compile(r":\s*[x×]?\s*\d+")
 
 
@@ -38,6 +43,8 @@ class ParsedLine:
 
 
 def clean_name(raw: str) -> str:
+    if len(raw) > MAX_INVENTORY_LINE_LENGTH:
+        raise InventoryInputLimitError()
     value = re.sub(r"[•*]", "", raw)
     value = re.sub(r"^[-–—]\s+", "", value)
     value = CRATE_SUFFIX.sub("", value)
@@ -46,10 +53,15 @@ def clean_name(raw: str) -> str:
 
 
 def parse_count(raw: str) -> int | None:
+    if len(raw) > MAX_INVENTORY_LINE_LENGTH:
+        return None
     cleaned = COUNT_WORDS.sub(" ", raw.lower())
     cleaned = re.sub(r"[x×]", " ", cleaned).strip()
     match = re.search(r"-?\d+", cleaned)
-    return int(match.group(0)) if match else None
+    # Keep quantities representable by the database's signed 64-bit integer.
+    if not match or len(match.group(0).lstrip("-")) > 18:
+        return None
+    return int(match.group(0))
 
 
 def detect_unit(raw: str, raw_name: str = "") -> Unit:
@@ -64,8 +76,15 @@ def detect_unit(raw: str, raw_name: str = "") -> Unit:
 def parse_inventory_text(text: str) -> list[ParsedLine]:
     out: list[ParsedLine] = []
     for idx, raw_line in enumerate(text.splitlines()):
+        if len(raw_line) > MAX_INVENTORY_LINE_LENGTH:
+            raise InventoryInputLimitError()
         line = raw_line.strip()
-        if not line or REPORT_HEADER.search(line):
+        lower = line.lower()
+        is_report_header = (
+            "," in line and "x:" in lower and "y:" in lower
+            and (lower.startswith("clanshead") or " - public" in lower or " - private" in lower)
+        )
+        if not line or is_report_header:
             continue
 
         if "->" in line:
@@ -78,10 +97,10 @@ def parse_inventory_text(text: str) -> list[ParsedLine]:
             cut = line.rfind(":")
             name_part, count_part = line[:cut], line[cut + 1:]
         else:
-            match = FREE_LINE.match(line)
+            match = FREE_LINE.search(line)
             if not match:
                 continue
-            name_part, count_part = match.group(1), f"{match.group(2)} {match.group(3) or ''}"
+            name_part, count_part = line[:match.start()].strip(), f"{match.group(1)} {match.group(2) or ''}"
 
         count = parse_count(count_part)
         name = clean_name(name_part)
@@ -118,7 +137,9 @@ def _from_json(value: Any) -> list[ParsedLine] | None:
                 unit = _pick(entry, ["unit", "ед", "ед. изм."])
                 crated = _pick(entry, ["crated?", "crated", "isCrated", "в ящиках"])
                 n = count if isinstance(count, int) else parse_count(str(count or ""))
-                if isinstance(name, str) and n is not None and n > 0:
+                if isinstance(name, str) and len(name) > MAX_INVENTORY_LINE_LENGTH:
+                    raise InventoryInputLimitError()
+                if isinstance(name, str) and n is not None and 0 < n < 10**18:
                     if isinstance(unit, str):
                         kind = detect_unit(unit)
                     elif crated is not None:
@@ -136,7 +157,9 @@ def _from_json(value: Any) -> list[ParsedLine] | None:
         out = []
         for key, raw in value.items():
             n = raw if isinstance(raw, int) else parse_count(str(raw or ""))
-            if n is not None and n > 0:
+            if len(key) > MAX_INVENTORY_LINE_LENGTH:
+                raise InventoryInputLimitError()
+            if n is not None and 0 < n < 10**18:
                 out.append(ParsedLine(name=clean_name(key), count=n, unit="crate"))
         return out
     return None
@@ -145,12 +168,15 @@ def _from_json(value: Any) -> list[ParsedLine] | None:
 def parse_inventory_payload(text: str) -> list[ParsedLine]:
     """Универсальный вход: JSON (массив/словарь) либо текстовые строки."""
     trimmed = text.strip()
+    parsed = None
     if trimmed.startswith(("{", "[")):
         try:
             parsed = _from_json(json.loads(trimmed))
-        except json.JSONDecodeError:
+        except (ValueError, RecursionError):
             parsed = None
         # корректный JSON без распознанных строк — пусто, а не построчный разбор скобок
-        if parsed is not None:
-            return parsed
-    return parse_inventory_text(trimmed)
+    if parsed is None:
+        parsed = parse_inventory_text(trimmed)
+    if len(parsed) > MAX_INVENTORY_ROWS:
+        raise InventoryInputLimitError()
+    return parsed

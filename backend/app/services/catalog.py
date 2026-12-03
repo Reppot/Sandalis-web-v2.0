@@ -4,9 +4,12 @@ from typing import Iterable, Sequence
 
 from sqlalchemy import or_, select
 
-from app.core.errors import NotFoundError
+from app.core.errors import AppError, NotFoundError
 from app.domain.catalog.mapdata import parse_map_data
-from app.domain.catalog.parsers import ParsedLine, parse_inventory_payload
+from app.domain.catalog.parsers import (
+    MAX_INVENTORY_LINE_LENGTH, MAX_INVENTORY_ROWS, InventoryInputLimitError, ParsedLine,
+    parse_inventory_payload,
+)
 from app.domain.catalog.resolve import CatalogIndex
 from app.domain.catalog.search import build_conditions, build_order, escape_like
 from app.models.catalog import CatalogItem
@@ -119,7 +122,14 @@ class CatalogService(ClanScopedService):
         return [(name, by_code.get(index.resolve(name) or "")) for name in names]
 
     async def parse(self, text: str) -> list[tuple[ParsedLine, CatalogItem | None]]:
-        lines = parse_inventory_payload(text)
+        try:
+            lines = parse_inventory_payload(text)
+        except InventoryInputLimitError as exc:
+            raise AppError(
+                message_key="parse.too_large", domain=DOMAIN, code="inventory_input_limit",
+                status_code=422,
+                params={"max_line": MAX_INVENTORY_LINE_LENGTH, "max_rows": MAX_INVENTORY_ROWS},
+            ) from exc
         resolved = await self.resolve_names(line.name for line in lines)
         return [(line, item) for line, (_, item) in zip(lines, resolved)]
 
