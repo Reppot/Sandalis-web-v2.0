@@ -2,14 +2,48 @@
 from __future__ import annotations
 
 import struct
+import subprocess
+import sys
 from dataclasses import dataclass, field
 
+import pytest
+
 from app.domain.catalog.mapdata import parse_map_data
-from app.domain.catalog.parsers import ParsedLine, parse_inventory_payload
+from app.domain.catalog.parsers import InventoryInputLimitError, ParsedLine, parse_inventory_payload
 from app.domain.catalog.resolve import CatalogIndex, lookup_key
 
 
 class TestParsers:
+    def test_long_untrusted_lines_do_not_block_the_parser(self):
+        # A separate process keeps a regression from hanging the whole test run.
+        script = """
+import json
+from app.domain.catalog.parsers import InventoryInputLimitError, parse_inventory_payload
+line = 'a - ' * 80000 + ' X: 1 Y: 2,broken'
+for payload in (line + '\\nBandages,5', json.dumps([line]), 'Bandages,' + '9' * 10000):
+    try:
+        parse_inventory_payload(payload)
+    except InventoryInputLimitError:
+        pass
+    else:
+        raise AssertionError('oversized record accepted')
+"""
+        completed = subprocess.run(
+            [sys.executable, "-c", script], capture_output=True, text=True, timeout=5
+        )
+        assert completed.returncode == 0, completed.stderr
+
+    def test_long_json_report_with_short_entries_is_accepted(self):
+        import json
+
+        payload = json.dumps([{"name": "Bandages", "count": 1}] * 100)
+        assert len(payload) > 2000
+        assert len(parse_inventory_payload(payload)) == 100
+
+    def test_too_many_rows_are_rejected(self):
+        with pytest.raises(InventoryInputLimitError):
+            parse_inventory_payload('Bandages,1\n' * 2001)
+
     def test_scanner_report_skips_header_and_reads_units(self):
         text = (
             "Clanshead Valley - The King - Морской порт - Public - X: 0.49 Y: 0.38,2026.09.20-08.25.33\n"

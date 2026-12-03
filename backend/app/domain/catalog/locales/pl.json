@@ -5,5 +5,8 @@
   },
   "scan": {
     "too_large": "Plik jest za duży (limit {limit_mb} MB)."
+  },
+  "parse": {
+    "too_large": "Raport przekracza limit {max_rows} pozycji lub {max_line} znaków w wierszu. Podziel go na mniejsze części."
   }
 }
