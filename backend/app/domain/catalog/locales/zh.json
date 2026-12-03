@@ -5,5 +5,8 @@
   },
   "scan": {
     "too_large": "文件过大（上限 {limit_mb} MB）。"
+  },
+  "parse": {
+    "too_large": "报告超过 {max_rows} 项或每行 {max_line} 个字符的限制。请将其拆分成较小的报告。"
   }
 }

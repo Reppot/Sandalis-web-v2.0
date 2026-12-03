@@ -5,5 +5,8 @@
   },
   "scan": {
     "too_large": "El archivo es demasiado grande (límite {limit_mb} MB)."
+  },
+  "parse": {
+    "too_large": "El informe supera el límite de {max_rows} artículos o {max_line} caracteres por línea. Divídelo en partes más pequeñas."
   }
 }

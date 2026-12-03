@@ -35,6 +35,13 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements.txt
       - run: python -m pip install -r backend/requirements.txt
+      - name: Apply migrations to the dedicated CI database
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql+asyncpg://sandalis:sandalis-ci-only@127.0.0.1:5432/sandalis_test
+          JWT_SECRET: test-secret-only-for-ci-do-not-use-in-prod
+          ENV: local
+        run: python -m alembic upgrade head
       - name: Run backend tests against the dedicated CI database
         working-directory: backend
         env:

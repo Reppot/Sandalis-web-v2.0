@@ -5,5 +5,8 @@
   },
   "scan": {
     "too_large": "Soubor je příliš velký (limit {limit_mb} MB)."
+  },
+  "parse": {
+    "too_large": "Hlášení překračuje limit {max_rows} položek nebo {max_line} znaků na řádek. Rozdělte ho na menší části."
   }
 }

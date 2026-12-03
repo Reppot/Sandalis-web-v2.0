@@ -5,5 +5,8 @@
   },
   "scan": {
     "too_large": "Fichier trop volumineux (limite {limit_mb} Mo)."
+  },
+  "parse": {
+    "too_large": "Le rapport dépasse la limite de {max_rows} articles ou de {max_line} caractères par ligne. Divisez-le en plusieurs parties."
   }
 }
