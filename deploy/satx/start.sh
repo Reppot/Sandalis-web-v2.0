@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Satx preview: use the existing PostgreSQL database without running migrations
-# or duplicate notification jobs. Keep secrets in $CHRONUM_HOME/private/.env.
+# or duplicate notification jobs. Keep secrets in $CHRONUM_HOME/chronum-private/.env.
 set -euo pipefail
 
 CHRONUM_HOME="${CHRONUM_HOME:-/home/container}"
