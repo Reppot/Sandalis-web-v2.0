@@ -42,14 +42,14 @@ if settings.SENTRY_DSN:
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     load_catalogs()      # поднять все app/domain/*/locales/*.json в память (~КБ)
     await warmup()       # прогреть один коннект к Supabase
-    # слэш-команды бота (идемпотентно); сбой Discord не мешает старту
-    app.state.discord_commands = asyncio.get_running_loop().create_task(discord_bot.register_commands())
-    # напоминания о резервных складах — фоновая проверка раз в минуту
-    app.state.timer_alerts = asyncio.get_running_loop().create_task(timer_alerts.watch())
-    # очки снабжения: поздравления с наградами и сводка недели в Discord
-    app.state.game_notify = asyncio.get_running_loop().create_task(game_notify.watch())
+    tasks: tuple[asyncio.Task, ...] = ()
+    if settings.BACKGROUND_JOBS_ENABLED:
+        # A preview replica can share the database without sending notifications.
+        app.state.discord_commands = asyncio.create_task(discord_bot.register_commands())
+        app.state.timer_alerts = asyncio.create_task(timer_alerts.watch())
+        app.state.game_notify = asyncio.create_task(game_notify.watch())
+        tasks = (app.state.discord_commands, app.state.timer_alerts, app.state.game_notify)
     yield
-    tasks = (app.state.discord_commands, app.state.timer_alerts, app.state.game_notify)
     for task in tasks:
         task.cancel()
     await asyncio.gather(*tasks, return_exceptions=True)

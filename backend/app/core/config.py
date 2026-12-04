@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     DB_CONNECT_TIMEOUT: int = 10
     DB_COMMAND_TIMEOUT: int = 30
     SQL_ECHO: bool = False
+    # Disable scheduled notifications on a preview replica sharing a database.
+    BACKGROUND_JOBS_ENABLED: bool = True
 
     # --- Course media ---------------------------------------------------
     # Private Supabase Storage in production; local filesystem only in ENV=local.
